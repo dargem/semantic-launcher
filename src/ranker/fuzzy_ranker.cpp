@@ -9,7 +9,7 @@ void FuzzyRanker::build_index(siv::Vector<File>& files) { m_files = &files; }
 
 std::vector<Result> FuzzyRanker::get_best(std::string_view query, size_t n) const
 {
-    if (!m_files || query.empty() || n == 0) { return {}; }
+    if (query.empty() || n == 0) { return {}; }
 
     rapidfuzz::fuzz::CachedPartialRatio<char> scorer(query);
     rapidfuzz::fuzz::CachedRatio<char> exact_scorer(query);
