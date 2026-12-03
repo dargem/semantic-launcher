@@ -4,6 +4,9 @@
 #include <string>
 #include <vector>
 
+// Matches query words against the words of file descriptions (exact, prefix or typo). Each query word is
+// weighted by how rare it is among the descriptions, so a common word like "file" scores lower than a
+// distinctive one like "torrent".
 class FuzzyDescRanker : public IRanker
 {
 public:
@@ -18,5 +21,6 @@ public:
 
 private:
     const std::vector<File>* m_files{nullptr};
-    std::vector<std::string> m_keys; // Lowercased m_description, parallel to m_files' data order
+    std::vector<std::vector<std::string>> m_words; // Lowercased description words per file, parallel to *m_files
+    size_t m_described_count{0};                   // Files with a non-empty description
 };

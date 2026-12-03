@@ -1,9 +1,11 @@
 #pragma once
 
+#include "src/ranker/fuzzy_match.hpp"
 #include "src/ranker/i_ranker.hpp"
-#include <string>
 #include <vector>
 
+// Matches the query against file names: letters in order (prefixes, word starts, abbreviations), falling back
+// to typo tolerance when they aren't all found
 class FuzzyRanker : public IRanker
 {
 public:
@@ -18,5 +20,5 @@ public:
 
 private:
     const std::vector<File>* m_files{nullptr};
-    std::vector<std::string> m_keys; // Lowercased m_name, parallel to m_files' data order
+    std::vector<fuzzy_match::Target> m_targets; // Prepared m_name per file, parallel to *m_files
 };

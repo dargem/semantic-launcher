@@ -7,10 +7,12 @@
 #include "src/data/sources/path.hpp"
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Config file, can move to json later if necessary
@@ -163,7 +165,24 @@ inline const std::vector<TerminalSetting> TERMINALS = {
     {.m_name = "xterm", .m_flags = {"-e"}},
 };
 
-// The fuzzy match will use an exact match small strings (smaller than cutoff)
-inline constexpr size_t EXACT_MATCH_SIZE_CUTOFF = 2;
+// Queries (and, for descriptions, query words) this short only get in-order matching: typo matching
+// needs more letters to mean anything, and description words this short are ignored
+inline constexpr size_t SHORT_QUERY_LENGTH = 2;
+
+// Name matches scoring below this are dropped: the query's letters were found, but scattered mid-word rather
+// than at word starts or in runs (e.g. "fire" in "LibreOffice Impress")
+inline constexpr double MIN_NAME_MATCH_SCORE = 0.5;
+
+// Filler words the description ranker ignores in queries. Rarer words are weighted up automatically, but with
+// only a few hundred descriptions that can't tell filler words apart reliably.
+inline constexpr std::array<std::string_view, 24> DESCRIPTION_STOP_WORDS = {
+    "and", "are",  "for",  "from", "has",  "have", "into", "its",  "not", "of",   "off", "one",
+    "our", "than", "that", "the",  "this", "with", "you",  "your", "was", "will", "can", "all"};
+
+// Typo fallback, used when the query's letters aren't all found in order. Similarity is 1 - edits / length,
+// where swapping two neighbouring letters counts as one edit (optimal string alignment). The default 0.75
+// allows one typo in 4-7 letters and two in 8+. Matches are scaled down so a typo never outranks a real match.
+inline constexpr double TYPO_SIMILARITY_CUTOFF = 0.75;
+inline constexpr double TYPO_SCORE_SCALE = 0.7;
 
 } // namespace configs

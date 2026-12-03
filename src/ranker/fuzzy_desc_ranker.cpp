@@ -1,69 +1,85 @@
 #include "src/ranker/fuzzy_desc_ranker.hpp"
-#include "src/configs.hpp"
-#include "src/utils/text_utils.hpp"
-#include <rapidfuzz/fuzz.hpp>
-#include <rapidfuzz/rapidfuzz_all.hpp>
 
-// Should change this to be a keyword match with more thought...
+#include "src/configs.hpp"
+#include "src/ranker/fuzzy_match.hpp"
+#include "src/utils/text_utils.hpp"
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
 void FuzzyDescRanker::build_index(const std::vector<File>& files)
 {
     m_files = &files;
-    m_keys.clear();
-    m_keys.reserve(files.size());
-    for (const auto& file : files) { m_keys.push_back(text_utils::to_lower(file.m_description)); }
+    m_words.clear();
+    m_words.reserve(files.size());
+    m_described_count = 0;
+    for (const auto& file : files)
+    {
+        m_words.push_back(fuzzy_match::split_words(text_utils::to_lower(file.m_description)));
+        if (!m_words.back().empty()) { ++m_described_count; }
+    }
 }
 
 std::vector<Result> FuzzyDescRanker::get_best(std::string_view query, size_t n) const
 {
-    if (!m_files || query.empty() || n == 0) { return {}; }
+    if (!m_files || query.empty() || n == 0 || m_described_count == 0) { return {}; }
 
-    // Matching is case-insensitive, keys were lowercased in build_index
-    const std::string lowered_query = text_utils::to_lower(query);
-    query = lowered_query;
-
-    rapidfuzz::fuzz::CachedTokenSetRatio<char> scorer(query);
-
-    std::vector<Result> best_n;
-    best_n.reserve(n);
-
-    auto eval = [&](std::string_view opt) -> double
+    // Very short query words and filler words match too much description text to mean anything
+    std::vector<fuzzy_match::QueryMatcher> matchers;
+    for (auto& word : fuzzy_match::split_words(text_utils::to_lower(query)))
     {
-        if (opt.size() <= configs::EXACT_MATCH_SIZE_CUTOFF || query.size() <= configs::EXACT_MATCH_SIZE_CUTOFF)
-        {
-            if (opt == query) return 1.0;
-            if (opt.starts_with(query)) return 0.9;
-            return 0.0;
-        }
+        if (word.size() <= configs::SHORT_QUERY_LENGTH) { continue; }
+        if (std::ranges::contains(configs::DESCRIPTION_STOP_WORDS, std::string_view(word))) { continue; }
+        matchers.emplace_back(std::move(word));
+    }
+    if (matchers.empty()) { return {}; }
 
-        return scorer.similarity(opt) / 100.0;
-    };
+    const size_t file_count = m_words.size();
+    std::vector<double> scores(file_count, 0.0);
+    std::vector<double> word_matches(file_count);
+    const double described = static_cast<double>(m_described_count);
 
-    const auto& data = *m_files;
-    for (size_t i = 0; i < data.size(); ++i)
+    for (const auto& matcher : matchers)
     {
-        const File& option = data[i];
-        std::string_view opt = m_keys[i];
-
-        double score = eval(opt);
-
-        if (score <= 0.0) continue;
-
-        if (best_n.size() < n)
+        // Best match of this query word in each description, and how many descriptions it matches at all
+        size_t matching_files = 0;
+        for (size_t i = 0; i < file_count; ++i)
         {
-            best_n.push_back(Result(option, score));
-            continue;
+            double best = 0.0;
+            for (const auto& word : m_words[i]) { best = std::max(best, matcher.word_score(word)); }
+            word_matches[i] = best;
+            if (best > 0.0) { ++matching_files; }
         }
+        if (matching_files == 0) { continue; }
 
-        auto worst_it = std::min_element(
-            best_n.begin(), best_n.end(), [](const Result& a, const Result& b) { return a.m_score < b.m_score; });
-
-        if (worst_it->m_score < score)
-        {
-            worst_it->m_score = score;
-            worst_it->m_file = option;
-        }
+        // Inverse document frequency scaled to [0, 1]: 1 for a word only one description has, 0 for one they
+        // all have
+        const double rarity =
+            described > 1.0 ? std::log(described / static_cast<double>(matching_files)) / std::log(described) : 1.0;
+        for (size_t i = 0; i < file_count; ++i) { scores[i] += rarity * word_matches[i]; }
     }
 
-    std::sort(best_n.begin(), best_n.end(), [](const Result& a, const Result& b) { return a.m_score > b.m_score; });
-    return best_n;
+    // Average over the query words; one that matches nothing pulls the score down
+    std::vector<std::pair<double, size_t>> scored; // (score, file index)
+    for (size_t i = 0; i < file_count; ++i)
+    {
+        // const double score = scores[i] / static_cast<double>(matchers.size());
+        // Figure out a better way to do this later, a lot of the time its just keyword matching so / hurts good matches
+        const double score = scores[i];
+        if (score > 0.0) { scored.emplace_back(score, i); }
+    }
+
+    const size_t count = std::min(n, scored.size());
+    std::partial_sort(scored.begin(),
+                      scored.begin() + static_cast<std::ptrdiff_t>(count),
+                      scored.end(),
+                      [](const auto& a, const auto& b) { return a.first > b.first; });
+
+    std::vector<Result> best;
+    best.reserve(count);
+    for (size_t k = 0; k < count; ++k)
+    {
+        best.push_back(Result{.m_file = (*m_files)[scored[k].second], .m_score = static_cast<float>(scored[k].first)});
+    }
+    return best;
 }
