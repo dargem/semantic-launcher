@@ -11,6 +11,8 @@ class SearchResultModel : public QAbstractListModel
 {
     Q_OBJECT
 public:
+    // Roles keep Qt's camelcase naming rather than this projects screaming snake case
+    // NOLINTBEGIN(readability-identifier-naming)
     enum Roles
     {
         NameRole = Qt::UserRole + 1,
@@ -22,6 +24,7 @@ public:
         ArgsRole,
         BreakdownRole
     };
+    // NOLINTEND(readability-identifier-naming)
 
     int rowCount(const QModelIndex& = QModelIndex()) const override { return m_results.size(); }
     QVariant data(const QModelIndex& index, int role) const override;
