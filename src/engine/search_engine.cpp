@@ -8,6 +8,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <fcntl.h>
+#include <malloc.h>
 #include <memory>
 #include <stdexcept>
 #include <sys/types.h>
@@ -54,8 +55,7 @@ std::vector<Database::ToggleableAggregator> default_aggregators()
 
 SearchEngine::SearchEngine(Launcher launcher, QObject* parent)
     : QObject(parent), m_model(), m_database(default_rankers(), default_aggregators()), m_launcher(launcher)
-{
-}
+{ malloc_trim(0); }
 
 SearchEngine::~SearchEngine()
 {

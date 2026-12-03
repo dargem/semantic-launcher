@@ -1,6 +1,7 @@
 #include "src/data/database.hpp"
 
 #include <algorithm>
+#include <malloc.h>
 #include <optional>
 #include <unordered_map>
 
@@ -32,6 +33,8 @@ void Database::reaggregate()
 
     // Disabled rankers are indexed too so re-enabling them is instant
     for (auto& wr : m_rankers) { wr.m_ranker->build_index(m_files); }
+
+    malloc_trim(0);
 }
 
 std::vector<Result> Database::get_best(std::string_view query, size_t n) const

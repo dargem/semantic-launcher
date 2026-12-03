@@ -78,7 +78,10 @@ Server::~Server() { close(); }
 
 void Server::close()
 {
-    if (m_server.isListening()) m_server.close();
+    // Only the listening instance owns the socket file; an instance that found another daemon running must not
+    // unlink that daemon's socket on exit
+    if (!m_server.isListening()) return;
+    m_server.close();
     QLocalServer::removeServer(m_path);
     QFile::remove(m_path);
 }
@@ -92,7 +95,9 @@ bool Server::listen()
         return false;
     }
 
-    close();
+    // Nothing answered the ping, so a socket file still on disk is stale (e.g. left by a crash)
+    QLocalServer::removeServer(m_path);
+    QFile::remove(m_path);
     QDir().mkpath(QFileInfo(m_path).dir().absolutePath());
 
     if (!m_server.listen(m_path))

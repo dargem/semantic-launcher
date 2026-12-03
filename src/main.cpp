@@ -40,7 +40,7 @@ static void setup_signals(QObject* parent, std::function<void()> on_toggle)
                          if (::read(sig_fd[1], &sig, sizeof(sig)) > 0)
                          {
                              if (sig == SIGUSR1) on_toggle();
-                             else if (sig == SIGINT || sig == SIGTERM) QGuiApplication::quit();
+                             else if (sig == SIGINT || sig == SIGTERM) QGuiApplication::exit(0);
                          }
                      });
 
@@ -263,7 +263,9 @@ int main(int argc, char* argv[])
                     client->write("ok: quitting\n");
                     client->flush();
                     server.close();
-                    app.quit();
+                    // exit() rather than quit(): quit() asks every window to close first, and the QML onClosing
+                    // handler refuses (it hides instead), which silently cancels the quit
+                    app.exit(0);
                     break;
                 default: client->write("error: unknown command\n"); break;
                 }
