@@ -15,21 +15,103 @@
 #include <unistd.h>
 #include <vector>
 
-SearchEngine::SearchEngine(Launcher launcher, QObject* parent)
-    : QObject(parent),
-      m_model(),
-      m_database(
-          []
-          {
-              std::vector<Database::WeightedRanker> rankers;
-              rankers.push_back({std::make_unique<FuzzyRanker>(), configs::FUZZY_WEIGHT});
-              rankers.push_back({std::make_unique<SemanticRanker>(Embedder(configs::resolve_model_path())),
-                                 configs::SEMANTIC_WEIGHT});
-              rankers.push_back({std::make_unique<FuzzyDescRanker>(), configs::FUZZY_WEIGHT});
-              return rankers;
-          }()),
-      m_launcher(launcher)
+namespace
 {
+std::unique_ptr<IRanker> make_ranker(configs::RankerKind kind)
+{
+    switch (kind)
+    {
+    case configs::RankerKind::FUZZY_NAME: return std::make_unique<FuzzyRanker>();
+    case configs::RankerKind::FUZZY_DESC: return std::make_unique<FuzzyDescRanker>();
+    case configs::RankerKind::SEMANTIC:
+        return std::make_unique<SemanticRanker>(Embedder(configs::resolve_model_path()));
+    }
+    throw std::runtime_error("Unknown ranker kind");
+}
+
+std::vector<Database::WeightedRanker> default_rankers()
+{
+    std::vector<Database::WeightedRanker> rankers;
+    for (const auto& setting : configs::DEFAULT_RANKERS)
+    {
+        rankers.push_back(
+            {.m_ranker = make_ranker(setting.m_kind), .m_weight = setting.m_weight, .m_enabled = setting.m_enabled});
+    }
+    return rankers;
+}
+
+std::vector<Database::ToggleableAggregator> default_aggregators()
+{
+    std::vector<Database::ToggleableAggregator> aggregators;
+    for (const auto& setting : configs::DEFAULT_AGGREGATORS)
+    {
+        aggregators.push_back(
+            {.m_aggregator = configs::make_aggregator(setting.m_kind), .m_enabled = setting.m_enabled});
+    }
+    return aggregators;
+}
+} // namespace
+
+SearchEngine::SearchEngine(Launcher launcher, QObject* parent)
+    : QObject(parent), m_model(), m_database(default_rankers(), default_aggregators()), m_launcher(launcher)
+{
+}
+
+SearchEngine::~SearchEngine()
+{
+    if (m_worker) { m_worker->wait(); }
+}
+
+QVariantList SearchEngine::rankers() const
+{
+    QVariantList list;
+    for (const auto& wr : m_database.rankers())
+    {
+        list.append(QVariantMap{
+            {"name", QString::fromUtf8(wr.m_ranker->name())}, {"enabled", wr.m_enabled}, {"weight", wr.m_weight}});
+    }
+    return list;
+}
+
+QVariantList SearchEngine::aggregators() const
+{
+    QVariantList list;
+    for (const auto& ta : m_database.aggregators())
+    {
+        list.append(QVariantMap{{"name", QString::fromUtf8(ta.m_aggregator->name())},
+                                {"enabled", ta.m_enabled},
+                                {"available", ta.m_aggregator->check_applicable()}});
+    }
+    return list;
+}
+
+void SearchEngine::setRankerEnabled(int index, bool enabled)
+{
+    if (busy() || index < 0) { return; }
+    m_database.set_ranker_enabled(static_cast<size_t>(index), enabled);
+    emit settingsChanged();
+    run_query();
+}
+
+void SearchEngine::setAggregatorEnabled(int index, bool enabled)
+{
+    if (busy() || index < 0) { return; }
+    m_database.set_aggregator_enabled(static_cast<size_t>(index), enabled);
+    emit settingsChanged();
+
+    m_worker = QThread::create([this] { m_database.reaggregate(); });
+    connect(m_worker,
+            &QThread::finished,
+            this,
+            [this]
+            {
+                m_worker->deleteLater();
+                m_worker = nullptr;
+                emit busyChanged();
+                run_query();
+            });
+    emit busyChanged();
+    m_worker->start();
 }
 
 QVariant SearchResultModel::data(const QModelIndex& index, int role) const
@@ -109,13 +191,22 @@ void SearchResultModel::set_results(const QList<Result>& results)
 
 Q_INVOKABLE void SearchEngine::search(const QString& query)
 {
-    if (query.isEmpty())
+    m_last_query = query;
+    run_query();
+}
+
+void SearchEngine::run_query()
+{
+    if (m_last_query.isEmpty())
     {
         m_model.set_results(QList<Result>());
         return;
     }
 
-    auto results = m_database.get_best(query.toStdString(), 7);
+    // The database is being rebuilt on the worker thread; the query is re-run once it finishes
+    if (busy()) { return; }
+
+    auto results = m_database.get_best(m_last_query.toStdString(), 7);
 
     m_model.set_results(QList<Result>(results.begin(), results.end()));
 }

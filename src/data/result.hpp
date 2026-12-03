@@ -26,7 +26,7 @@ struct RankerContribution
 {
     std::string m_ranker{};
     double m_weight{0.0};
-    bool m_enabled{false};               // false if the ranker was skipped (weight <= 0)
+    bool m_enabled{false};               // false if the ranker was skipped (disabled or weight <= 0)
     std::optional<double> m_raw_score{}; // empty if the ranker did not return this result
     double m_contribution{0.0};          // share of the fused score; contributions sum to m_score
 };

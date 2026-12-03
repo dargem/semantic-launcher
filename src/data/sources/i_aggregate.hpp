@@ -3,6 +3,7 @@
 #include "src/data/result.hpp"
 #include "src/utils/index_vector.hpp"
 #include <optional>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -16,6 +17,9 @@ public:
 
     // Take files and and a membership set, adds stuff it aggregates to files (checking for duplicates with membership)
     virtual void aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const = 0;
+
+    // Human readable name, shown in the settings panel
+    virtual std::string_view name() const = 0;
 
     virtual ~IAggregate() = default;
 

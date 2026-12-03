@@ -17,6 +17,7 @@ SemanticRanker::SemanticRanker(Embedder embedder)
 void SemanticRanker::build_index(siv::Vector<File>& files)
 {
     m_files = &files;
+    m_vector_db.clear();
     m_vector_db.reserve(files.size());
 
     for (size_t i{}; i < files.size(); ++i)
@@ -26,8 +27,12 @@ void SemanticRanker::build_index(siv::Vector<File>& files)
 
         if (file.m_description.empty()) { continue; }
 
-        std::vector<float> embeddings = m_embedder.embed(file.m_description);
-        m_vector_db.add(key, embeddings.data());
+        auto it = m_embedding_cache.find(file.m_description);
+        if (it == m_embedding_cache.end())
+        {
+            it = m_embedding_cache.emplace(file.m_description, m_embedder.embed(file.m_description)).first;
+        }
+        m_vector_db.add(key, it->second.data());
     }
 }
 

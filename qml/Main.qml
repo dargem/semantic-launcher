@@ -12,6 +12,73 @@ Window {
 
     height: contentColumn.implicitHeight + 28
 
+    property bool settingsOpen: false
+
+    // A labelled on/off switch row used by the settings panel
+    component SettingToggle: Item {
+        id: toggleRoot
+        property string label
+        property string detail
+        property bool checked
+        property bool interactive: true
+        signal toggled(bool value)
+
+        height: 30
+        opacity: interactive ? 1 : 0.5
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            text: toggleRoot.label
+            color: "#d1d5db"
+            font.pixelSize: 14
+        }
+
+        Text {
+            anchors.right: track.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: toggleRoot.detail
+            color: "#6b7280"
+            font.pixelSize: 12
+            font.family: "monospace"
+        }
+
+        Rectangle {
+            id: track
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: parent.verticalCenter
+            width: 40
+            height: 22
+            radius: 11
+            color: toggleRoot.checked ? "#5e81ac" : "#2e3440"
+            border.width: 1
+            border.color: toggleRoot.checked ? "#81a1c1" : "#4c566a"
+
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            Rectangle {
+                width: 16
+                height: 16
+                radius: 8
+                anchors.verticalCenter: parent.verticalCenter
+                x: toggleRoot.checked ? parent.width - width - 3 : 3
+                color: "#f4f4f5"
+
+                Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: toggleRoot.interactive
+            cursorShape: Qt.PointingHandCursor
+            onClicked: toggleRoot.toggled(!toggleRoot.checked)
+        }
+    }
+
     Behavior on height {
         NumberAnimation {
             duration: 150
@@ -63,29 +130,170 @@ Window {
             anchors.margins: 14
             spacing: 12
 
-            TextField {
-                id: searchField
+            Item {
                 width: parent.width
-                placeholderText: "Search apps..."
-                font.pixelSize: 20
-                color: "#f4f4f5"
-                background: null
-                focus: true
+                height: searchField.implicitHeight
 
-                onTextChanged: {
-                    resultsList.currentIndex = 0
-                    searchEngine.search(text)
+                TextField {
+                    id: searchField
+                    anchors.left: parent.left
+                    anchors.right: gearButton.left
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    placeholderText: "Search apps..."
+                    font.pixelSize: 20
+                    color: "#f4f4f5"
+                    background: null
+                    focus: true
+
+                    onTextChanged: {
+                        resultsList.currentIndex = 0
+                        searchEngine.search(text)
+                    }
+
+                    Keys.onReturnPressed: {
+                        if (resultsList.count > 0 && resultsList.currentIndex >= 0) {
+                            searchEngine.launch(resultsList.currentIndex)
+                            root.hide()
+                        }
+                    }
+                    Keys.onEscapePressed: root.hide()
+                    Keys.onDownPressed: resultsList.incrementCurrentIndex()
+                    Keys.onUpPressed: resultsList.decrementCurrentIndex()
                 }
 
-                Keys.onReturnPressed: {
-                    if (resultsList.count > 0 && resultsList.currentIndex >= 0) {
-                        searchEngine.launch(resultsList.currentIndex)
-                        root.hide()
+                // Settings wheel: toggles the settings panel below
+                Rectangle {
+                    id: gearButton
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 34
+                    height: 34
+                    radius: 17
+                    color: root.settingsOpen ? "#263040" : (gearArea.containsMouse ? "#212733" : "transparent")
+                    border.width: 1
+                    border.color: root.settingsOpen ? "#5e81ac" : (gearArea.containsMouse ? "#4c566a" : "transparent")
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "\u2699"
+                        color: root.settingsOpen ? "#f8fafc" : "#9ca3af"
+                        font.pixelSize: 20
+                        rotation: root.settingsOpen ? 90 : 0
+
+                        Behavior on rotation {
+                            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                        }
+                    }
+
+                    MouseArea {
+                        id: gearArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: {
+                            root.settingsOpen = !root.settingsOpen
+                            searchField.forceActiveFocus()
+                        }
                     }
                 }
-                Keys.onEscapePressed: root.hide()
-                Keys.onDownPressed: resultsList.incrementCurrentIndex()
-                Keys.onUpPressed: resultsList.decrementCurrentIndex()
+            }
+
+            Column {
+                id: settingsPanel
+                width: parent.width
+                spacing: 6
+                visible: root.settingsOpen
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: "#2e3440"
+                }
+
+                Text {
+                    text: "Rankers"
+                    color: "#6b7280"
+                    font.pixelSize: 12
+                }
+
+                Repeater {
+                    model: searchEngine.rankers
+
+                    delegate: SettingToggle {
+                        width: settingsPanel.width
+                        label: modelData.name
+                        detail: "w " + Number(modelData.weight).toFixed(2)
+                        checked: modelData.enabled
+                        interactive: !searchEngine.busy
+                        onToggled: function(value) {
+                            // Refocus first: the call below rebuilds this delegate, destroying its scope
+                            searchField.forceActiveFocus()
+                            searchEngine.setRankerEnabled(index, value)
+                        }
+                    }
+                }
+
+                Item { width: 1; height: 2 }
+
+                Row {
+                    spacing: 8
+
+                    Text {
+                        text: "Sources"
+                        color: "#6b7280"
+                        font.pixelSize: 12
+                    }
+
+                    Text {
+                        text: searchEngine.busy ? "re-aggregating\u2026" : searchEngine.fileCount + " items indexed"
+                        color: searchEngine.busy ? "#ebcb8b" : "#4c566a"
+                        font.pixelSize: 12
+                    }
+                }
+
+                Repeater {
+                    model: searchEngine.aggregators
+
+                    delegate: SettingToggle {
+                        width: settingsPanel.width
+                        label: modelData.name
+                        detail: modelData.available ? "" : "not available"
+                        checked: modelData.enabled
+                        interactive: !searchEngine.busy
+                        onToggled: function(value) {
+                            // Refocus first: the call below rebuilds this delegate, destroying its scope
+                            searchField.forceActiveFocus()
+                            searchEngine.setAggregatorEnabled(index, value)
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: 1
+                    color: "#2e3440"
+                }
+            }
+
+            // Shown while aggregators are re-running; results stay frozen until it finishes
+            Row {
+                visible: searchEngine.busy
+                spacing: 10
+                leftPadding: 4
+
+                BusyIndicator {
+                    width: 22
+                    height: 22
+                    running: searchEngine.busy
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+
+                Text {
+                    text: "Re-aggregating sources, searches are paused\u2026"
+                    color: "#ebcb8b"
+                    font.pixelSize: 13
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
 
             ListView {
@@ -93,6 +301,7 @@ Window {
                 width: parent.width
                 model: searchEngine.results
                 clip: true
+                opacity: searchEngine.busy ? 0.4 : 1
                 currentIndex: 0
                 implicitHeight: contentHeight
                 height: contentHeight

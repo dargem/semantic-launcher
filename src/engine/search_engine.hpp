@@ -4,6 +4,8 @@
 #include "src/launcher/launcher.hpp"
 #include <QAbstractListModel>
 #include <QObject>
+#include <QThread>
+#include <QVariantList>
 
 class SearchResultModel : public QAbstractListModel
 {
@@ -41,17 +43,38 @@ class SearchEngine : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(SearchResultModel* results READ results CONSTANT)
+    Q_PROPERTY(QVariantList rankers READ rankers NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantList aggregators READ aggregators NOTIFY settingsChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(int fileCount READ file_count NOTIFY busyChanged)
 public:
     explicit SearchEngine(Launcher launcher, QObject* parent = nullptr);
+    ~SearchEngine() override;
 
     Q_INVOKABLE void search(const QString& query); // gets called from QML on every keystroke
     Q_INVOKABLE void launch(int index);            // gets called on Enter / click
 
+    // Re-runs the last query immediately
+    Q_INVOKABLE void setRankerEnabled(int index, bool enabled);
+    // Re-aggregates on a worker thread; searches are paused (busy) until it finishes
+    Q_INVOKABLE void setAggregatorEnabled(int index, bool enabled);
+
     SearchResultModel* results() { return &m_model; }
+    QVariantList rankers() const;
+    QVariantList aggregators() const;
+    bool busy() const { return m_worker != nullptr; }
+    int file_count() const { return busy() ? 0 : static_cast<int>(m_database.file_count()); }
+
+signals:
+    void settingsChanged();
+    void busyChanged();
 
 private:
+    void run_query();
+
     SearchResultModel m_model;
     Database m_database;
     Launcher m_launcher;
-    // fuzzy matcher, ANN index, desktop-entry cache, etc
+    QString m_last_query;
+    QThread* m_worker{nullptr}; // Non-null while re-aggregating; owns m_database until it finishes
 };

@@ -1,32 +1,37 @@
 #include "src/data/database.hpp"
 
-#include "src/configs.hpp"
 #include <algorithm>
 #include <optional>
 #include <unordered_map>
 
-// No rankers should be null
-Database::Database(std::vector<WeightedRanker> rankers) : m_rankers(std::move(rankers))
+// No rankers or aggregators should be null
+Database::Database(std::vector<WeightedRanker> rankers, std::vector<ToggleableAggregator> aggregators)
+    : m_rankers(std::move(rankers)), m_aggregators(std::move(aggregators))
+{ reaggregate(); }
+
+void Database::set_ranker_enabled(size_t index, bool enabled)
 {
-    for (const auto& aggregator : configs::AGGREGATORS)
+    if (index < m_rankers.size()) { m_rankers[index].m_enabled = enabled; }
+}
+
+void Database::set_aggregator_enabled(size_t index, bool enabled)
+{
+    if (index < m_aggregators.size()) { m_aggregators[index].m_enabled = enabled; }
+}
+
+void Database::reaggregate()
+{
+    m_files = siv::Vector<File>{};
+    m_file_membership.clear();
+
+    for (const auto& [aggregator, enabled] : m_aggregators)
     {
-        if (!aggregator->check_applicable()) { continue; }
+        if (!enabled || !aggregator->check_applicable()) { continue; }
         aggregator->aggregate(m_files, m_file_membership);
     }
 
+    // Disabled rankers are indexed too so re-enabling them is instant
     for (auto& wr : m_rankers) { wr.m_ranker->build_index(m_files); }
-}
-
-Database::Database(std::vector<std::unique_ptr<IRanker>> rankers)
-    : Database(
-          [](std::vector<std::unique_ptr<IRanker>> r)
-          {
-              std::vector<WeightedRanker> wrs;
-              wrs.reserve(r.size());
-              for (auto& ranker : r) { wrs.push_back(WeightedRanker{.m_ranker = std::move(ranker), .m_weight = 1.0}); }
-              return wrs;
-          }(std::move(rankers)))
-{
 }
 
 std::vector<Result> Database::get_best(std::string_view query, size_t n) const
@@ -48,7 +53,7 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
     for (size_t r = 0; r < m_rankers.size(); ++r)
     {
         const auto& weighted_ranker = m_rankers[r];
-        if (weighted_ranker.m_weight <= 0.0) { continue; }
+        if (!weighted_ranker.active()) { continue; }
 
         total_weight += weighted_ranker.m_weight;
         auto ranker_results = weighted_ranker.m_ranker->get_best(query, candidate_pool_size);
@@ -90,7 +95,7 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
             breakdown.push_back(RankerContribution{
                 .m_ranker = std::string(wr.m_ranker->name()),
                 .m_weight = wr.m_weight,
-                .m_enabled = wr.m_weight > 0.0,
+                .m_enabled = wr.active(),
                 .m_raw_score = raw,
                 .m_contribution = raw ? wr.m_weight * *raw / candidate.m_matched_weight : 0.0,
             });

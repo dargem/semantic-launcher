@@ -3,6 +3,7 @@
 #include "src/data/sources/appimage.hpp"
 #include "src/data/sources/application.hpp"
 #include "src/data/sources/i_aggregate.hpp"
+#include "src/data/sources/pacman.hpp"
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <cstdlib>
@@ -65,18 +66,63 @@ inline std::string resolve_model_path(const std::string& name = MODEL_NAME)
     return "models/" + name;
 }
 
-inline auto const AGGREGATORS = []
+// Startup defaults for the settings panel; rankers and aggregators can be toggled at runtime from the GUI.
+
+enum class RankerKind
 {
-    std::vector<std::unique_ptr<IAggregate>> agg;
-    // agg.push_back(std::make_unique<Pacman>());
-    agg.push_back(std::make_unique<Application>());
-    agg.push_back(std::make_unique<AppImage>());
-    return agg;
-}();
+    FUZZY_NAME,
+    SEMANTIC,
+    FUZZY_DESC,
+};
+
+enum class AggregatorKind
+{
+    APPLICATION,
+    APPIMAGE,
+    PACMAN,
+};
+
+struct RankerSetting
+{
+    RankerKind m_kind;
+    double m_weight; // CombSUM weight, used while the ranker is enabled
+    bool m_enabled;
+};
+
+struct AggregatorSetting
+{
+    AggregatorKind m_kind;
+    bool m_enabled; // Aggregators additionally self-check check_applicable()
+};
 
 // CombSUM weights for rankers
-inline constexpr double FUZZY_WEIGHT = 0;
+inline constexpr double FUZZY_WEIGHT = 0.6;
 inline constexpr double SEMANTIC_WEIGHT = 0.8;
+
+// Order here is the order rankers appear in the settings panel and score breakdown
+inline const std::vector<RankerSetting> DEFAULT_RANKERS = {
+    {.m_kind = RankerKind::FUZZY_NAME, .m_weight = FUZZY_WEIGHT, .m_enabled = true},
+    {.m_kind = RankerKind::SEMANTIC, .m_weight = SEMANTIC_WEIGHT, .m_enabled = true},
+    {.m_kind = RankerKind::FUZZY_DESC, .m_weight = FUZZY_WEIGHT, .m_enabled = true},
+};
+
+// Order matters: later aggregators can overwrite entries found by earlier ones (e.g. .desktop files win)
+inline const std::vector<AggregatorSetting> DEFAULT_AGGREGATORS = {
+    {.m_kind = AggregatorKind::PACMAN, .m_enabled = false},
+    {.m_kind = AggregatorKind::APPLICATION, .m_enabled = true},
+    {.m_kind = AggregatorKind::APPIMAGE, .m_enabled = true},
+};
+
+inline std::unique_ptr<IAggregate> make_aggregator(AggregatorKind kind)
+{
+    switch (kind)
+    {
+    case AggregatorKind::APPLICATION: return std::make_unique<Application>();
+    case AggregatorKind::APPIMAGE: return std::make_unique<AppImage>();
+    case AggregatorKind::PACMAN: return std::make_unique<Pacman>();
+    }
+    return nullptr;
+}
 
 // The terminals to check for on startup, if your terminal is not here it will not "see" it
 // Earlier on the list == higher preference, if an undesired terminal is being used reorder it,

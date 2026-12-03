@@ -10,5 +10,7 @@ public:
 
     void aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const override;
 
+    std::string_view name() const override { return "Pacman packages"; }
+
     ~Pacman() override = default;
 };
