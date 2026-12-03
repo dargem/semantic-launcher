@@ -14,11 +14,10 @@ public:
 
     void build_index(const std::vector<File>& files) override;
 
-    std::vector<Result> get_best(std::string_view query, size_t n) const override;
+    std::vector<Match> get_best(std::string_view query, size_t n) const override;
 
     std::string_view name() const override { return "Fuzzy (name)"; }
 
 private:
-    const std::vector<File>* m_files{nullptr};
-    std::vector<fuzzy_match::Target> m_targets; // Prepared m_name per file, parallel to *m_files
+    std::vector<fuzzy_match::Target> m_targets; // Prepared m_name per file, indexed by file id
 };

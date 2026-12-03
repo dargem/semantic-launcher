@@ -9,7 +9,6 @@
 
 void FuzzyDescRanker::build_index(const std::vector<File>& files)
 {
-    m_files = &files;
     m_words.clear();
     m_words.reserve(files.size());
     m_described_count = 0;
@@ -20,9 +19,9 @@ void FuzzyDescRanker::build_index(const std::vector<File>& files)
     }
 }
 
-std::vector<Result> FuzzyDescRanker::get_best(std::string_view query, size_t n) const
+std::vector<Match> FuzzyDescRanker::get_best(std::string_view query, size_t n) const
 {
-    if (!m_files || query.empty() || n == 0 || m_described_count == 0) { return {}; }
+    if (query.empty() || n == 0 || m_described_count == 0) { return {}; }
 
     // Very short query words and filler words match too much description text to mean anything
     std::vector<fuzzy_match::QueryMatcher> matchers;
@@ -56,30 +55,19 @@ std::vector<Result> FuzzyDescRanker::get_best(std::string_view query, size_t n) 
         // all have
         const double rarity =
             described > 1.0 ? std::log(described / static_cast<double>(matching_files)) / std::log(described) : 1.0;
-        for (size_t i = 0; i < file_count; ++i) { scores[i] += rarity * word_matches[i]; }
+        // Noisy-OR: one strong word is enough for a strong score, each further matching word raises it with
+        // diminishing returns, unmatched words cost nothing, and the result stays in [0, 1]
+        for (size_t i = 0; i < file_count; ++i)
+        {
+            scores[i] = 1.0 - (1.0 - scores[i]) * (1.0 - rarity * word_matches[i]);
+        }
     }
 
-    // Average over the query words; one that matches nothing pulls the score down
-    std::vector<std::pair<double, size_t>> scored; // (score, file index)
+    std::vector<Match> scored;
     for (size_t i = 0; i < file_count; ++i)
     {
-        // const double score = scores[i] / static_cast<double>(matchers.size());
-        // Figure out a better way to do this later, a lot of the time its just keyword matching so / hurts good matches
-        const double score = scores[i];
-        if (score > 0.0) { scored.emplace_back(score, i); }
+        if (scores[i] > 0.0) { scored.push_back({.m_id = i, .m_score = static_cast<float>(scores[i])}); }
     }
 
-    const size_t count = std::min(n, scored.size());
-    std::partial_sort(scored.begin(),
-                      scored.begin() + static_cast<std::ptrdiff_t>(count),
-                      scored.end(),
-                      [](const auto& a, const auto& b) { return a.first > b.first; });
-
-    std::vector<Result> best;
-    best.reserve(count);
-    for (size_t k = 0; k < count; ++k)
-    {
-        best.push_back(Result{.m_file = (*m_files)[scored[k].second], .m_score = static_cast<float>(scored[k].first)});
-    }
-    return best;
+    return top_n(std::move(scored), n);
 }

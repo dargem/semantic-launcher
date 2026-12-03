@@ -108,9 +108,7 @@ hl.layer_rule({
 
 ## Caveats
 
-This launcher while compatible with any machine that meets the prerequisites is not necessarily as useful in all of them.
-This project was built for my machine which runs Arch Linux, so it supports indexing Arch's package manager (pacman).
-PR's are welcome to add indexing of other package managers.
+This launcher while compatible with any machine that meets the prerequisites is not necessarily as useful in all of them. This project was built for my machine which runs Arch Linux, so it supports indexing Arch's package manager (pacman). PR's are welcome to add indexing of other package managers.
 
 ## License
 

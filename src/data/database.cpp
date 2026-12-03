@@ -43,77 +43,75 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
 
     struct Candidate
     {
-        File m_file;
         double m_weighted_score{0.0};
         double m_matched_weight{0.0};
         std::vector<std::optional<double>> m_raw_scores{}; // Indexed parallel to m_rankers
+        double m_score{0.0};                               // Fused, filled in once every ranker has run
     };
 
-    std::unordered_map<std::string, Candidate> candidates;
+    std::unordered_map<size_t, Candidate> candidates; // File id -> candidate
     const size_t candidate_pool_size = std::max(n, size_t{50});
-    double total_weight = 0.0;
 
     for (size_t r = 0; r < m_rankers.size(); ++r)
     {
         const auto& weighted_ranker = m_rankers[r];
         if (!weighted_ranker.active()) { continue; }
 
-        total_weight += weighted_ranker.m_weight;
-        auto ranker_results = weighted_ranker.m_ranker->get_best(query, candidate_pool_size);
-
-        for (const auto& result : ranker_results)
+        for (const auto& match : weighted_ranker.m_ranker->get_best(query, candidate_pool_size))
         {
-            const auto& key = result.m_file.m_name;
-            const double weighted_score = weighted_ranker.m_weight * static_cast<double>(result.m_score);
+            if (match.m_id >= m_files.size()) { continue; } // Rankers are indexed from m_files, so never expected
 
-            auto [it, inserted] = candidates.try_emplace(key, Candidate{result.m_file});
-            auto& candidate = it->second;
-            if (inserted) { candidate.m_raw_scores.resize(m_rankers.size()); }
+            auto& candidate = candidates[match.m_id];
+            if (candidate.m_raw_scores.empty()) { candidate.m_raw_scores.resize(m_rankers.size()); }
 
-            candidate.m_weighted_score += weighted_score;
+            const double score = static_cast<double>(match.m_score);
+            candidate.m_weighted_score += weighted_ranker.m_weight * score;
             candidate.m_matched_weight += weighted_ranker.m_weight;
-
-            auto& raw = candidate.m_raw_scores[r];
-            raw = std::max(raw.value_or(0.0), static_cast<double>(result.m_score));
+            candidate.m_raw_scores[r] = score;
         }
     }
 
-    if (candidates.empty() || total_weight <= 0.0) { return {}; }
-
-    std::vector<Result> ranked_results;
-    ranked_results.reserve(candidates.size());
-
-    for (auto& [_, candidate] : candidates)
+    // Normalize by the weight of the rankers that returned each candidate, then keep the n best
+    std::vector<std::pair<size_t, const Candidate*>> ranked;
+    ranked.reserve(candidates.size());
+    for (auto& [id, candidate] : candidates)
     {
         if (candidate.m_matched_weight <= 0.0) { continue; }
-        const double normalized_score = candidate.m_weighted_score / candidate.m_matched_weight;
-        if (normalized_score <= 0.0) { continue; }
+        candidate.m_score = candidate.m_weighted_score / candidate.m_matched_weight;
+        if (candidate.m_score > 0.0) { ranked.emplace_back(id, &candidate); }
+    }
+
+    const size_t count = std::min(n, ranked.size());
+    std::partial_sort(ranked.begin(),
+                      ranked.begin() + static_cast<std::ptrdiff_t>(count),
+                      ranked.end(),
+                      [](const auto& a, const auto& b) { return a.second->m_score > b.second->m_score; });
+
+    // Only the returned results copy their File and get a score breakdown
+    std::vector<Result> results;
+    results.reserve(count);
+    for (size_t k = 0; k < count; ++k)
+    {
+        const auto& [id, candidate] = ranked[k];
 
         std::vector<RankerContribution> breakdown;
         breakdown.reserve(m_rankers.size());
         for (size_t r = 0; r < m_rankers.size(); ++r)
         {
             const auto& wr = m_rankers[r];
-            const auto& raw = candidate.m_raw_scores[r];
+            const auto& raw = candidate->m_raw_scores[r];
             breakdown.push_back(RankerContribution{
                 .m_ranker = std::string(wr.m_ranker->name()),
                 .m_weight = wr.m_weight,
                 .m_enabled = wr.active(),
                 .m_raw_score = raw,
-                .m_contribution = raw ? wr.m_weight * *raw / candidate.m_matched_weight : 0.0,
+                .m_contribution = raw ? wr.m_weight * *raw / candidate->m_matched_weight : 0.0,
             });
         }
 
-        ranked_results.push_back(Result{.m_file = std::move(candidate.m_file),
-                                        .m_score = static_cast<float>(normalized_score),
-                                        .m_breakdown = std::move(breakdown)});
+        results.push_back(Result{.m_file = m_files[id],
+                                 .m_score = static_cast<float>(candidate->m_score),
+                                 .m_breakdown = std::move(breakdown)});
     }
-
-    std::sort(ranked_results.begin(),
-              ranked_results.end(),
-              [](const Result& a, const Result& b) { return a.m_score > b.m_score; });
-
-    if (ranked_results.size() > n) { ranked_results.resize(n); }
-
-    return ranked_results;
+    return results;
 }

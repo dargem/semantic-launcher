@@ -16,14 +16,13 @@ public:
 
     void build_index(const std::vector<File>& files) override;
 
-    std::vector<Result> get_best(std::string_view query, size_t n) const override;
+    std::vector<Match> get_best(std::string_view query, size_t n) const override;
 
     std::string_view name() const override { return "Semantic"; }
 
 private:
     Embedder m_embedder;
     unum::usearch::index_dense_t m_vector_db;
-    const std::vector<File>* m_files{nullptr};
 
     // description -> embedding, so rebuilding after re-aggregation only embeds new descriptions
     std::unordered_map<std::string, std::vector<float>> m_embedding_cache;

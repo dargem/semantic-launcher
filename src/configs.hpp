@@ -169,6 +169,13 @@ inline const std::vector<TerminalSetting> TERMINALS = {
 // needs more letters to mean anything, and description words this short are ignored
 inline constexpr size_t SHORT_QUERY_LENGTH = 2;
 
+// Semantic scores rescale cosine similarity linearly so FLOOR -> 0 and CEILING -> 1 (clamped). Unrelated text
+// still reaches about 0.5-0.6 similarity with the default model; at or below the floor a result is dropped
+// instead of entering the fusion with a meaningless score. Strong matches land around 0.75-0.87. Both
+// need recalibration if you change the model.
+inline constexpr double SEMANTIC_SIMILARITY_FLOOR = 0.6;
+inline constexpr double SEMANTIC_SIMILARITY_CEILING = 0.85;
+
 // Name matches scoring below this are dropped: the query's letters were found, but scattered mid-word rather
 // than at word starts or in runs (e.g. "fire" in "LibreOffice Impress")
 inline constexpr double MIN_NAME_MATCH_SCORE = 0.5;

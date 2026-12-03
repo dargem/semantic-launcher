@@ -1,4 +1,5 @@
 #include "src/ranker/semantic_ranker.hpp"
+#include "src/configs.hpp"
 
 #include <algorithm>
 
@@ -16,7 +17,6 @@ SemanticRanker::SemanticRanker(Embedder embedder)
 
 void SemanticRanker::build_index(const std::vector<File>& files)
 {
-    m_files = &files;
     m_vector_db.clear();
     m_vector_db.reserve(files.size());
 
@@ -36,31 +36,33 @@ void SemanticRanker::build_index(const std::vector<File>& files)
     }
 }
 
-std::vector<Result> SemanticRanker::get_best(std::string_view query, size_t n) const
+std::vector<Match> SemanticRanker::get_best(std::string_view query, size_t n) const
 {
-    if (!m_files || query.empty() || n == 0 || m_vector_db.size() == 0) { return {}; }
+    if (query.empty() || n == 0 || m_vector_db.size() == 0) { return {}; }
 
     auto embedding = m_embedder.embed(query);
     if (embedding.empty()) { return {}; }
     auto results = m_vector_db.search(embedding.data(), n);
 
-    std::vector<Result> out;
+    std::vector<Match> out;
     out.reserve(results.size());
 
     for (size_t i{}; i < results.size(); ++i)
     {
         // usearch's cosine distance is 1 - cosine similarity, so this recovers the similarity
-        const float similarity = 1.0f - results[i].distance;
+        const double similarity = 1.0 - static_cast<double>(results[i].distance);
+        const double score = (similarity - configs::SEMANTIC_SIMILARITY_FLOOR) /
+                             (configs::SEMANTIC_SIMILARITY_CEILING - configs::SEMANTIC_SIMILARITY_FLOOR);
 
-        // Unrelated or opposite meanings: leave the item out rather than return a zero score, which would
-        // still count this ranker's weight against the item in the fusion
-        if (similarity <= 0.0f) { continue; }
+        // At or below the floor: leave the item out rather than return a zero score, which would still count
+        // this ranker's weight against the item in the fusion
+        if (score <= 0.0) { continue; }
 
-        const auto index = static_cast<size_t>(results[i].member.key);
-        out.push_back(Result{(*m_files)[index], std::min(similarity, 1.0f)});
+        out.push_back(
+            {.m_id = static_cast<size_t>(results[i].member.key), .m_score = static_cast<float>(std::min(score, 1.0))});
     }
 
-    std::sort(out.begin(), out.end(), [](const Result& a, const Result& b) { return a.m_score > b.m_score; });
+    std::sort(out.begin(), out.end(), [](const Match& a, const Match& b) { return a.m_score > b.m_score; });
 
     return out;
 }
