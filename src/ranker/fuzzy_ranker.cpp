@@ -6,7 +6,7 @@
 #include <rapidfuzz/fuzz.hpp>
 #include <rapidfuzz/rapidfuzz_all.hpp>
 
-void FuzzyRanker::build_index(siv::Vector<File>& files)
+void FuzzyRanker::build_index(const std::vector<File>& files)
 {
     m_files = &files;
     m_keys.clear();
@@ -39,7 +39,7 @@ std::vector<Result> FuzzyRanker::get_best(std::string_view query, size_t n) cons
         return scorer.similarity(opt) / 100.0;
     };
 
-    const auto& data = m_files->getData();
+    const auto& data = *m_files;
     for (size_t i = 0; i < data.size(); ++i)
     {
         const File& option = data[i];

@@ -87,7 +87,7 @@ std::unordered_map<std::string, std::string> whatis_descriptions(const QStringLi
 
 bool Path::check_applicable() const { return !path_dirs().empty(); }
 
-void Path::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const
+void Path::aggregate(std::vector<File>& files, std::unordered_map<std::string, size_t>& membership) const
 {
     // Earlier $PATH directories shadow later ones, same as the shell's lookup
     std::vector<File> found;
@@ -120,7 +120,7 @@ void Path::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, s
         if (auto match = find_membership(membership, file))
         {
             // Already known (e.g. from pacman), only fill in a missing description
-            siv::ID id = *match;
+            size_t id = *match;
             File& existing = files[id];
             if (existing.m_description.empty() && !file.m_description.empty())
             {
@@ -130,7 +130,7 @@ void Path::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, s
         }
         else
         {
-            siv::ID id = files.push_back(file);
+            size_t id = add_file(files, file);
             register_membership(membership, file, id);
         }
     }

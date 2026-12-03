@@ -10,11 +10,11 @@ using unum::usearch::scalar_kind_t;
 SemanticRanker::SemanticRanker(Embedder embedder)
     : m_embedder(std::move(embedder)),
       m_vector_db(index_dense_t::make(
-          metric_punned_t(m_embedder.get_dimensionality(), metric_kind_t::l2sq_k, scalar_kind_t::f32_k)))
+          metric_punned_t(m_embedder.get_dimensionality(), metric_kind_t::cos_k, scalar_kind_t::f32_k)))
 {
 }
 
-void SemanticRanker::build_index(siv::Vector<File>& files)
+void SemanticRanker::build_index(const std::vector<File>& files)
 {
     m_files = &files;
     m_vector_db.clear();
@@ -22,8 +22,7 @@ void SemanticRanker::build_index(siv::Vector<File>& files)
 
     for (size_t i{}; i < files.size(); ++i)
     {
-        siv::ID key = files.createHandleFromData(i).getID();
-        const File& file = files[key];
+        const File& file = files[i];
 
         if (file.m_description.empty()) { continue; }
 
@@ -33,7 +32,7 @@ void SemanticRanker::build_index(siv::Vector<File>& files)
             it = m_embedding_cache.emplace(file.m_description, m_embedder.embed(file.m_description)).first;
         }
         if (it->second.empty()) { continue; } // Embedding failed
-        m_vector_db.add(key, it->second.data());
+        m_vector_db.add(i, it->second.data());
     }
 }
 
@@ -50,9 +49,15 @@ std::vector<Result> SemanticRanker::get_best(std::string_view query, size_t n) c
 
     for (size_t i{}; i < results.size(); ++i)
     {
-        const auto key = static_cast<siv::ID>(results[i].member.key);
-        const float score = 1.0f / (1.0f + results[i].distance);
-        out.push_back(Result{(*m_files)[key], score});
+        // usearch's cosine distance is 1 - cosine similarity, so this recovers the similarity
+        const float similarity = 1.0f - results[i].distance;
+
+        // Unrelated or opposite meanings: leave the item out rather than return a zero score, which would
+        // still count this ranker's weight against the item in the fusion
+        if (similarity <= 0.0f) { continue; }
+
+        const auto index = static_cast<size_t>(results[i].member.key);
+        out.push_back(Result{(*m_files)[index], std::min(similarity, 1.0f)});
     }
 
     std::sort(out.begin(), out.end(), [](const Result& a, const Result& b) { return a.m_score > b.m_score; });

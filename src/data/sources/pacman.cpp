@@ -14,17 +14,13 @@ bool Pacman::check_applicable() const
     return !pacman.isEmpty();
 }
 
-void Pacman::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const
+void Pacman::aggregate(std::vector<File>& files, std::unordered_map<std::string, size_t>& membership) const
 {
-    // pacman -Qqe get explicitly installed packages
-    QProcess get_explicit_packages;
-    get_explicit_packages.start("pacman", {"-Qqe"});
-    get_explicit_packages.waitForFinished();
-    QStringList pkg_names = QString(get_explicit_packages.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
-
-    // filter out which packages aren't executable
-    QProcess check_executable;
-    QStringList check_args = {"-Ql"};
+    // One call lists the files of every explicitly installed package, one "<package> <path>" per line
+    QProcess list_files;
+    list_files.start("pacman", {"-Qle"});
+    list_files.waitForFinished();
+    const QStringList lines = QString::fromUtf8(list_files.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
 
     struct TempFile
     {
@@ -32,42 +28,27 @@ void Pacman::aggregate(siv::Vector<File>& files, std::unordered_map<std::string,
         File m_file;
     };
 
+    // Keep the packages' executables
     std::vector<TempFile> temp_files;
-    temp_files.reserve(pkg_names.size());
-
-    for (auto name : pkg_names)
+    for (const QString& line : lines)
     {
-        check_args.push_back(name);
-        check_executable.start("pacman", check_args);
-        check_args.pop_back();
-        check_executable.waitForFinished();
-        QStringList lines = QString(check_executable.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
+        const qsizetype space = line.indexOf(' ');
+        if (space <= 0) continue;
+        const QString path = line.mid(space + 1);
+        if (path.endsWith('/')) continue; // Directory
+        if (!path.startsWith("/usr/bin/") && !path.startsWith("/usr/local/bin/") && !path.startsWith("/opt/")) continue;
 
-        for (auto line : lines)
+        const QFileInfo file_info(path);
+        if (file_info.isFile() && file_info.isExecutable())
         {
-            QString path = line.section(' ', 1); // everything after the first space
-            if (path.endsWith("/")) continue;    // Directory
-
-            if (path.startsWith("/usr/bin/") || path.startsWith("/usr/local/bin/") || path.startsWith("/opt/"))
-            {
-                QFileInfo file_info(path);
-                if (file_info.exists() && file_info.isExecutable() && file_info.isFile())
-                {
-                    std::string exec_name = file_info.fileName().toStdString();
-                    temp_files.push_back(
-                        TempFile{name.toStdString(), File{exec_name, std::filesystem::path(path.toStdString())}});
-                }
-            }
+            temp_files.push_back(
+                TempFile{line.left(space).toStdString(),
+                         File{.m_name = file_info.fileName().toStdString(), .m_executable = path.toStdString()}});
         }
     }
 
-    if (temp_files.size() == 0)
-    {
-        // If we don't append any args we're going to get nonsense output and thing will segfault
-        // return early as we have nothing to aggregate for this edge case, this case likely occurs due to a bug
-        // so probably log but later job
-        return;
-    }
+    // pacman -Qi with no package names would describe every installed package
+    if (temp_files.empty()) { return; }
 
     // We have files but for each need to fill in description and add them
     QProcess get_info;
@@ -112,7 +93,7 @@ void Pacman::aggregate(siv::Vector<File>& files, std::unordered_map<std::string,
 
         if (auto match = find_membership(membership, temp.m_file))
         {
-            siv::ID id = *match;
+            size_t id = *match;
             File& file = files[id];
             if (file.m_description.empty() && !temp.m_file.m_description.empty())
             {
@@ -123,7 +104,7 @@ void Pacman::aggregate(siv::Vector<File>& files, std::unordered_map<std::string,
         else
         {
             temp.m_file.m_launch_type = LaunchType::TERMINAL;
-            siv::ID id = files.push_back(temp.m_file);
+            size_t id = add_file(files, temp.m_file);
             register_membership(membership, temp.m_file, id);
         }
     }

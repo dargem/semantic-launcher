@@ -21,7 +21,7 @@ void Database::set_aggregator_enabled(size_t index, bool enabled)
 
 void Database::reaggregate()
 {
-    m_files = siv::Vector<File>{};
+    m_files.clear();
     m_file_membership.clear();
 
     for (const auto& [aggregator, enabled] : m_aggregators)

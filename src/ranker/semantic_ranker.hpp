@@ -14,7 +14,7 @@ public:
     explicit SemanticRanker(Embedder embedder);
     ~SemanticRanker() override = default;
 
-    void build_index(siv::Vector<File>& files) override;
+    void build_index(const std::vector<File>& files) override;
 
     std::vector<Result> get_best(std::string_view query, size_t n) const override;
 
@@ -23,7 +23,7 @@ public:
 private:
     Embedder m_embedder;
     unum::usearch::index_dense_t m_vector_db;
-    const siv::Vector<File>* m_files{nullptr};
+    const std::vector<File>* m_files{nullptr};
 
     // description -> embedding, so rebuilding after re-aggregation only embeds new descriptions
     std::unordered_map<std::string, std::vector<float>> m_embedding_cache;

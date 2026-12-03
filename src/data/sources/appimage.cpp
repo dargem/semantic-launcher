@@ -121,7 +121,7 @@ std::optional<File> AppImage::load_appimage(const QString& appimage_path)
     return file;
 }
 
-void AppImage::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const
+void AppImage::aggregate(std::vector<File>& files, std::unordered_map<std::string, size_t>& membership) const
 {
     for (const auto& dir : m_dirs)
     {
@@ -146,7 +146,7 @@ void AppImage::aggregate(siv::Vector<File>& files, std::unordered_map<std::strin
             if (auto match = find_membership(membership, file)) { register_membership(membership, file, *match); }
             else
             {
-                siv::ID id = files.push_back(file);
+                size_t id = add_file(files, file);
                 register_membership(membership, file, id);
             }
         }

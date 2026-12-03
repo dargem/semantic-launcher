@@ -1,7 +1,6 @@
 #pragma once
 
 #include "src/data/result.hpp"
-#include "src/utils/index_vector.hpp"
 #include <optional>
 #include <string_view>
 #include <unordered_map>
@@ -16,7 +15,7 @@ public:
     virtual bool check_applicable() const = 0;
 
     // Take files and and a membership set, adds stuff it aggregates to files (checking for duplicates with membership)
-    virtual void aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const = 0;
+    virtual void aggregate(std::vector<File>& files, std::unordered_map<std::string, size_t>& membership) const = 0;
 
     // Human readable name, shown in the settings panel
     virtual std::string_view name() const = 0;
@@ -45,8 +44,8 @@ protected:
         return terms;
     }
 
-    static std::optional<siv::ID> find_membership(const std::unordered_map<std::string, siv::ID>& membership,
-                                                  const File& file)
+    static std::optional<size_t> find_membership(const std::unordered_map<std::string, size_t>& membership,
+                                                 const File& file)
     {
         for (const auto& term : search_terms(file))
         {
@@ -55,8 +54,15 @@ protected:
         return std::nullopt;
     }
 
+    // Appends a file and returns its index
+    static size_t add_file(std::vector<File>& files, const File& file)
+    {
+        files.push_back(file);
+        return files.size() - 1;
+    }
+
     // Assumes the file you are registering is NOT a member already
-    static void register_membership(std::unordered_map<std::string, siv::ID>& membership, const File& file, siv::ID id)
+    static void register_membership(std::unordered_map<std::string, size_t>& membership, const File& file, size_t id)
     {
         for (const auto& term : search_terms(file)) { membership[term] = id; }
     }

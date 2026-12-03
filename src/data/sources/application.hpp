@@ -11,7 +11,7 @@ class Application : public IAggregate
 public:
     Application();
     bool check_applicable() const override;
-    void aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const override;
+    void aggregate(std::vector<File>& files, std::unordered_map<std::string, size_t>& membership) const override;
     std::string_view name() const override { return "Desktop entries"; }
     ~Application() override = default;
 

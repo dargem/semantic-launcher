@@ -3,7 +3,6 @@
 #include "src/data/result.hpp"
 #include "src/data/sources/i_aggregate.hpp"
 #include "src/ranker/i_ranker.hpp"
-#include "src/utils/index_vector.hpp"
 #include <cassert>
 #include <cstddef>
 #include <memory>
@@ -57,9 +56,9 @@ private:
     // Sources of files, run in order
     std::vector<ToggleableAggregator> m_aggregators;
 
-    // Sparse set of files
-    siv::Vector<File> m_files;
+    // Discovered files; indices are stable until the next reaggregate()
+    std::vector<File> m_files;
 
-    // Reverse mapping name -> siv::ID
-    std::unordered_map<std::string, siv::ID> m_file_membership;
+    // Search term (name, executable + args) -> index into m_files
+    std::unordered_map<std::string, size_t> m_file_membership;
 };

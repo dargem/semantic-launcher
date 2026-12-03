@@ -1,13 +1,13 @@
 #include "src/data/sources/application.hpp"
 #include "src/data/result.hpp"
 #include "src/utils/desktop_utils.hpp"
-#include "src/utils/index_vector.hpp"
 #include <QDir>
 #include <QDirIterator>
 #include <QStandardPaths>
 #include <QString>
 #include <algorithm>
 #include <unordered_set>
+#include <vector>
 
 Application::Application()
 {
@@ -24,7 +24,7 @@ bool Application::check_applicable() const
                                { return QDir(QString::fromStdString(path.string())).exists(); });
 }
 
-void Application::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const
+void Application::aggregate(std::vector<File>& files, std::unordered_map<std::string, size_t>& membership) const
 {
     // Desktop file IDs already seen. Folders are ordered by precedence (user before system), and the first file
     // with a given ID wins even if it isn't listed: that's how a user override hides or replaces a system entry.
@@ -51,14 +51,14 @@ void Application::aggregate(siv::Vector<File>& files, std::unordered_map<std::st
             if (auto match = find_membership(membership, entry))
             {
                 // We will do an overwrite as desktop is high priority
-                siv::ID file_id = *match;
+                size_t file_id = *match;
                 files[file_id] = entry;
                 register_membership(membership, entry, file_id);
                 continue;
             }
 
             // Make a new entry else-wise
-            siv::ID file_id = files.push_back(entry);
+            size_t file_id = add_file(files, entry);
             register_membership(membership, entry, file_id);
         }
     }
