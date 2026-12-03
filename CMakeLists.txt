@@ -44,6 +44,7 @@ qt_add_executable(semantic-launcher
     src/data/database.cpp
     src/data/sources/application.cpp
     src/data/sources/pacman.cpp
+    src/data/sources/path.cpp
     src/embedder/embedder.cpp
     src/launcher/launcher.cpp
     src/data/sources/appimage.cpp

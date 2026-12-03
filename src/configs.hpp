@@ -4,6 +4,7 @@
 #include "src/data/sources/application.hpp"
 #include "src/data/sources/i_aggregate.hpp"
 #include "src/data/sources/pacman.hpp"
+#include "src/data/sources/path.hpp"
 #include <QCoreApplication>
 #include <QStandardPaths>
 #include <cstdlib>
@@ -80,6 +81,7 @@ enum class AggregatorKind
     APPLICATION,
     APPIMAGE,
     PACMAN,
+    PATH,
 };
 
 struct RankerSetting
@@ -109,6 +111,7 @@ inline const std::vector<RankerSetting> DEFAULT_RANKERS = {
 // Order matters: later aggregators can overwrite entries found by earlier ones (e.g. .desktop files win)
 inline const std::vector<AggregatorSetting> DEFAULT_AGGREGATORS = {
     {.m_kind = AggregatorKind::PACMAN, .m_enabled = false},
+    {.m_kind = AggregatorKind::PATH, .m_enabled = false},
     {.m_kind = AggregatorKind::APPLICATION, .m_enabled = true},
     {.m_kind = AggregatorKind::APPIMAGE, .m_enabled = true},
 };
@@ -120,6 +123,7 @@ inline std::unique_ptr<IAggregate> make_aggregator(AggregatorKind kind)
     case AggregatorKind::APPLICATION: return std::make_unique<Application>();
     case AggregatorKind::APPIMAGE: return std::make_unique<AppImage>();
     case AggregatorKind::PACMAN: return std::make_unique<Pacman>();
+    case AggregatorKind::PATH: return std::make_unique<Path>();
     }
     return nullptr;
 }
