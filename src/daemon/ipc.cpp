@@ -15,33 +15,33 @@ Command parse_command(std::string_view str)
     while (!str.empty() && (str.back() == ' ' || str.back() == '\t' || str.back() == '\r' || str.back() == '\n'))
         str.remove_suffix(1);
 
-    if (str == "toggle" || str == "--toggle" || str == "-t") return Command::Toggle;
-    if (str == "show" || str == "--show") return Command::Show;
-    if (str == "hide" || str == "--hide") return Command::Hide;
-    if (str == "quit" || str == "--quit" || str == "-q") return Command::Quit;
-    if (str == "status" || str == "--status" || str == "-s") return Command::Status;
-    if (str == "daemon" || str == "--daemon" || str == "-d") return Command::Daemon;
-    if (str == "help" || str == "--help" || str == "-h") return Command::Help;
-    if (str == "ping") return Command::Ping;
+    if (str == "toggle" || str == "--toggle" || str == "-t") return Command::TOGGLE;
+    if (str == "show" || str == "--show") return Command::SHOW;
+    if (str == "hide" || str == "--hide") return Command::HIDE;
+    if (str == "quit" || str == "--quit" || str == "-q") return Command::QUIT;
+    if (str == "status" || str == "--status" || str == "-s") return Command::STATUS;
+    if (str == "daemon" || str == "--daemon" || str == "-d") return Command::DAEMON;
+    if (str == "help" || str == "--help" || str == "-h") return Command::HELP;
+    if (str == "ping") return Command::PING;
 
-    return Command::Unknown;
+    return Command::UNKNOWN;
 }
 
-Command parse_command(const char* str) { return str ? parse_command(std::string_view(str)) : Command::Unknown; }
+Command parse_command(const char* str) { return str ? parse_command(std::string_view(str)) : Command::UNKNOWN; }
 
 QString command_to_string(Command cmd)
 {
     switch (cmd)
     {
-    case Command::Toggle: return QStringLiteral("toggle");
-    case Command::Show: return QStringLiteral("show");
-    case Command::Hide: return QStringLiteral("hide");
-    case Command::Quit: return QStringLiteral("quit");
-    case Command::Ping: return QStringLiteral("ping");
-    case Command::Status: return QStringLiteral("status");
-    case Command::Daemon: return QStringLiteral("daemon");
-    case Command::Help: return QStringLiteral("help");
-    case Command::Unknown: return QStringLiteral("unknown");
+    case Command::TOGGLE: return QStringLiteral("toggle");
+    case Command::SHOW: return QStringLiteral("show");
+    case Command::HIDE: return QStringLiteral("hide");
+    case Command::QUIT: return QStringLiteral("quit");
+    case Command::PING: return QStringLiteral("ping");
+    case Command::STATUS: return QStringLiteral("status");
+    case Command::DAEMON: return QStringLiteral("daemon");
+    case Command::HELP: return QStringLiteral("help");
+    case Command::UNKNOWN: return QStringLiteral("unknown");
     }
     return QStringLiteral("unknown");
 }
@@ -89,7 +89,7 @@ void Server::close()
 bool Server::listen()
 {
     QString ping_resp;
-    if (send_command(Command::Ping, &ping_resp, 300))
+    if (send_command(Command::PING, &ping_resp, 300))
     {
         std::cerr << "Another instance of semantic-launcher is already running.\n";
         return false;

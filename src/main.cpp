@@ -74,7 +74,7 @@ int main(int argc, char* argv[])
     for (int i = 1; i < argc; ++i)
     {
         auto parsed = ipc::parse_command(argv[i]);
-        if (parsed == ipc::Command::Unknown)
+        if (parsed == ipc::Command::UNKNOWN)
         {
             std::cerr << "Unknown argument: " << argv[i] << "\n";
             print_usage(argv[0]);
@@ -83,14 +83,14 @@ int main(int argc, char* argv[])
         command = parsed;
     }
 
-    if (command == ipc::Command::Help)
+    if (command == ipc::Command::HELP)
     {
         print_usage(argv[0]);
         return 0;
     }
 
     // Client mode (toggle, show, hide, quit, status)
-    if (command.has_value() && *command != ipc::Command::Daemon)
+    if (command.has_value() && *command != ipc::Command::DAEMON)
     {
         QString response;
         if (ipc::send_command(*command, &response))
@@ -107,7 +107,7 @@ int main(int argc, char* argv[])
     if (!command.has_value())
     {
         QString response;
-        if (ipc::send_command(ipc::Command::Toggle, &response, 1000))
+        if (ipc::send_command(ipc::Command::TOGGLE, &response, 1000))
         {
             std::cout << response.toStdString() << "\n";
             return 0;
@@ -243,23 +243,23 @@ int main(int argc, char* argv[])
             {
                 switch (cmd)
                 {
-                case ipc::Command::Toggle:
+                case ipc::Command::TOGGLE:
                     toggle_launcher();
                     client->write("ok: toggle\n");
                     break;
-                case ipc::Command::Show:
+                case ipc::Command::SHOW:
                     show_launcher();
                     client->write("ok: show\n");
                     break;
-                case ipc::Command::Hide:
+                case ipc::Command::HIDE:
                     hide_launcher();
                     client->write("ok: hide\n");
                     break;
-                case ipc::Command::Status:
+                case ipc::Command::STATUS:
                     client->write(window->isVisible() ? "running (visible)\n" : "running (hidden)\n");
                     break;
-                case ipc::Command::Ping: client->write("pong\n"); break;
-                case ipc::Command::Quit:
+                case ipc::Command::PING: client->write("pong\n"); break;
+                case ipc::Command::QUIT:
                     client->write("ok: quitting\n");
                     client->flush();
                     server.close();
@@ -275,7 +275,7 @@ int main(int argc, char* argv[])
 
         setup_signals(&app, toggle_launcher);
 
-        if (command != ipc::Command::Daemon) show_launcher();
+        if (command != ipc::Command::DAEMON) show_launcher();
 
         return app.exec();
     }

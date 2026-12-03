@@ -12,15 +12,15 @@ namespace ipc
 
 enum class Command
 {
-    Toggle,
-    Show,
-    Hide,
-    Quit,
-    Ping,
-    Status,
-    Daemon,
-    Help,
-    Unknown
+    TOGGLE,
+    SHOW,
+    HIDE,
+    QUIT,
+    PING,
+    STATUS,
+    DAEMON,
+    HELP,
+    UNKNOWN,
 };
 
 Command parse_command(std::string_view str);

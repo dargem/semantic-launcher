@@ -37,7 +37,7 @@ Includes are written relative to the repo root (`#include "src/data/database.hpp
 3. **Fusion** (`Database::get_best`, `src/data/database.cpp`): weighted CombSUM over each ranker's top `max(n, 50)` candidates, keyed by file name. A candidate's score is normalized by the sum of weights of the rankers that *returned* it (not total weight), so a ranker that doesn't apply to an item doesn't dilute its score. Rankers that are disabled or have weight ≤ 0 are skipped entirely. Weights and startup enabled state live in `configs::DEFAULT_RANKERS`.
 
 **UI bridge** (`src/engine/search_engine.*`): `SearchEngine` is exposed to QML as the `searchEngine` context property; `search()` is called on every keystroke (returns top 7) and `launch(index)` on activation. The settings wheel in the UI calls `setRankerEnabled` (takes effect right away and re-runs the last query) and `setAggregatorEnabled` (re-aggregates on a `QThread`; `busy` is true and searches are paused until it finishes, then the last query runs again). `SearchResultModel` is a `QAbstractListModel` with roles `Name`, `Icon`, `execPath`, `Score`, `Description`, `IsTerminal`.
-
+n the system, and a GGUF embedding model at `models/model.gguf` (copied into the build dir at configure time; can be overridden with `SEMANTIC_LAUNCHER_MODEL_PATH`).
 **Launching** (`src/launcher/`): `File::m_launch_type` decides direct exec vs. running inside a terminal; the terminal is the first available entry in `configs::TERMINALS`.
 
 ## Configuration
