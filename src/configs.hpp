@@ -128,11 +128,40 @@ inline std::unique_ptr<IAggregate> make_aggregator(AggregatorKind kind)
     return nullptr;
 }
 
+struct AppImageDir
+{
+    std::string m_path; // Relative to $HOME, "" is $HOME itself
+    bool m_recursive;
+};
+
+// Folders searched for AppImages. Each AppImage found is run with --appimage-extract to read its .desktop
+// entry, so only list folders where you keep apps you trust (e.g. not ~/Downloads).
+inline const std::vector<AppImageDir> APPIMAGE_DIRS = {
+    {.m_path = "", .m_recursive = false},
+    {.m_path = "Applications", .m_recursive = true},
+    {.m_path = "AppImages", .m_recursive = true},
+    {.m_path = ".local/bin", .m_recursive = false},
+};
+
+struct TerminalSetting
+{
+    std::string m_name;               // Executable name, looked up in $PATH
+    std::vector<std::string> m_flags; // Arguments placed before the command to run, which is appended as separate args
+};
+
 // The terminals to check for on startup, if your terminal is not here it will not "see" it
 // Earlier on the list == higher preference, if an undesired terminal is being used reorder it,
 // or just delete the one you don't want
-inline static const std::vector<std::string> TERMINALS = {
-    "kitty", "alacritty", "wezterm", "konsole", "gnome-terminal", "xfce4-terminal", "foot", "xterm"};
+inline const std::vector<TerminalSetting> TERMINALS = {
+    {.m_name = "kitty", .m_flags = {}},
+    {.m_name = "alacritty", .m_flags = {"-e"}},
+    {.m_name = "wezterm", .m_flags = {"start", "--"}},
+    {.m_name = "konsole", .m_flags = {"-e"}},
+    {.m_name = "gnome-terminal", .m_flags = {"--"}},
+    {.m_name = "xfce4-terminal", .m_flags = {"-x"}},
+    {.m_name = "foot", .m_flags = {}},
+    {.m_name = "xterm", .m_flags = {"-e"}},
+};
 
 // The fuzzy match will use an exact match small strings (smaller than cutoff)
 inline constexpr size_t EXACT_MATCH_SIZE_CUTOFF = 2;

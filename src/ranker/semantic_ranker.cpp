@@ -32,6 +32,7 @@ void SemanticRanker::build_index(siv::Vector<File>& files)
         {
             it = m_embedding_cache.emplace(file.m_description, m_embedder.embed(file.m_description)).first;
         }
+        if (it->second.empty()) { continue; } // Embedding failed
         m_vector_db.add(key, it->second.data());
     }
 }
@@ -41,6 +42,7 @@ std::vector<Result> SemanticRanker::get_best(std::string_view query, size_t n) c
     if (!m_files || query.empty() || n == 0 || m_vector_db.size() == 0) { return {}; }
 
     auto embedding = m_embedder.embed(query);
+    if (embedding.empty()) { return {}; }
     auto results = m_vector_db.search(embedding.data(), n);
 
     std::vector<Result> out;

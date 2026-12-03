@@ -2,7 +2,6 @@
 
 #include "src/data/sources/i_aggregate.hpp"
 #include <filesystem>
-#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -17,5 +16,5 @@ public:
     ~Application() override = default;
 
 private:
-    std::optional<std::vector<std::filesystem::path>> m_desktop_folders; // Path to .desktop folders
+    std::vector<std::filesystem::path> m_desktop_folders; // .desktop folders, highest precedence first
 };

@@ -1,5 +1,6 @@
 #include <LayerShellQt/window.h>
 #include <QGuiApplication>
+#include <QProcessEnvironment>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlProperty>
@@ -116,6 +117,10 @@ int main(int argc, char* argv[])
     // Daemon / Foreground mode
     try
     {
+        // Launched apps get the environment from before the overrides below, so e.g. an X11-only Qt app
+        // isn't forced onto the Wayland platform plugin
+        const QProcessEnvironment launch_env = QProcessEnvironment::systemEnvironment();
+
         qputenv("QT_QPA_PLATFORM", "wayland");
         qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 
@@ -124,7 +129,7 @@ int main(int argc, char* argv[])
         QGuiApplication::setQuitOnLastWindowClosed(false);
 
         std::cout << "[daemon] Indexing applications..." << std::endl;
-        Launcher launcher;
+        Launcher launcher(launch_env);
         SearchEngine search_engine(launcher);
         std::cout << "[daemon] Indexing complete. Launcher ready." << std::endl;
 

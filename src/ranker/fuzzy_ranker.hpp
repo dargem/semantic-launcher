@@ -1,6 +1,8 @@
 #pragma once
 
 #include "src/ranker/i_ranker.hpp"
+#include <string>
+#include <vector>
 
 class FuzzyRanker : public IRanker
 {
@@ -16,4 +18,5 @@ public:
 
 private:
     const siv::Vector<File>* m_files{nullptr};
+    std::vector<std::string> m_keys; // Lowercased m_name, parallel to m_files' data order
 };

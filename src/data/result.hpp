@@ -15,8 +15,8 @@ struct File
 {
     std::string m_name{};
     std::filesystem::path m_executable{};
-    std::string m_args{};        // Arguments for the executable
-    std::string m_description{}; // Short description of the file
+    std::vector<std::string> m_args{}; // Arguments for the executable, already split (no shell quoting)
+    std::string m_description{};       // Short description of the file
     LaunchType m_launch_type{LaunchType::TERMINAL};
     std::optional<std::filesystem::path> m_icon{};
 };
@@ -35,6 +35,6 @@ struct RankerContribution
 struct Result
 {
     File m_file;
-    float m_score;                                 // Score of a result: [0, 1] 1 is ideal
+    float m_score{0.0f};                           // Score of a result: [0, 1] 1 is ideal
     std::vector<RankerContribution> m_breakdown{}; // Filled in by Database when fusing rankers
 };

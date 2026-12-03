@@ -32,9 +32,14 @@ protected:
         {
             // Some apps have the same executable (e.g. steam) with "specification" via args
             // So to stop improper collisions we concat filename with arguments
+            // Linux filenames and arguments can't contain a null terminator, so it's a safe separator
             std::string term = file.m_executable.filename();
-            term += '\0'; // Linux filenames can't have a null terminator in them
-            term += file.m_args;
+            term += '\0';
+            for (const auto& arg : file.m_args)
+            {
+                term += arg;
+                term += '\0';
+            }
             terms.push_back(term);
         }
         return terms;

@@ -1,100 +1,149 @@
 #include "src/data/sources/appimage.hpp"
+#include "src/configs.hpp"
 #include "src/utils/desktop_utils.hpp"
 
 #include <QDir>
 #include <QDirIterator>
+#include <QFile>
 #include <QFileInfo>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <algorithm>
 
-bool AppImage::check_applicable() const { return !QStandardPaths::findExecutable("find").isEmpty(); }
+AppImage::AppImage()
+{
+    const std::filesystem::path home = QDir::homePath().toStdString();
+    for (const auto& dir : configs::APPIMAGE_DIRS)
+    {
+        m_dirs.push_back({.m_path = dir.m_path.empty() ? home : home / dir.m_path, .m_recursive = dir.m_recursive});
+    }
+}
+
+bool AppImage::check_applicable() const
+{
+    return std::ranges::any_of(m_dirs,
+                               [](const SearchDir& dir)
+                               {
+                                   std::error_code ec;
+                                   return std::filesystem::is_directory(dir.m_path, ec);
+                               });
+}
+
+namespace
+{
+// Extracts the files matching pattern from the AppImage into working_dir/squashfs-root. Runs the AppImage.
+void extract(const QString& appimage_path, const QString& pattern, const QString& working_dir)
+{
+    QProcess process;
+    process.setWorkingDirectory(working_dir);
+    process.start(appimage_path, {"--appimage-extract", pattern});
+    if (!process.waitForFinished(3000)) // 3 seconds timeout
+    {
+        process.kill();
+        process.waitForFinished();
+    }
+}
+
+// Extracts the AppImage's own icon (.DirIcon) into the cache, since it usually isn't in any icon theme.
+// Returns the cached file's path.
+std::optional<std::filesystem::path> extract_icon(const QString& appimage_path, const QString& working_dir)
+{
+    const QDir root(working_dir + "/squashfs-root");
+    extract(appimage_path, ".DirIcon", working_dir);
+
+    // .DirIcon is normally a symlink into usr/share/icons, whose target has to be extracted separately
+    const QFileInfo dir_icon(root.filePath(".DirIcon"));
+    if (dir_icon.isSymLink())
+    {
+        const QString target = root.relativeFilePath(dir_icon.symLinkTarget());
+        if (target.startsWith("..")) { return std::nullopt; } // Points outside the image
+        extract(appimage_path, target, working_dir);
+    }
+
+    const QFileInfo icon(dir_icon.canonicalFilePath());
+    if (icon.filePath().isEmpty() || !icon.isFile()) { return std::nullopt; }
+
+    QString suffix = icon.suffix().toLower();
+    if (suffix != "png" && suffix != "svg" && suffix != "xpm")
+    {
+        QFile file(icon.filePath());
+        suffix = file.open(QIODevice::ReadOnly) && file.read(1024).contains("<svg") ? "svg" : "png";
+    }
+
+    const QString cache_dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/appimage-icons";
+    if (!QDir().mkpath(cache_dir)) { return std::nullopt; }
+
+    // The path hash keeps AppImages with the same file name in different folders apart
+    const QString dest = QString("%1/%2-%3.%4")
+                             .arg(cache_dir,
+                                  QFileInfo(appimage_path).completeBaseName(),
+                                  QString::number(qHash(appimage_path), 16),
+                                  suffix);
+    QFile::remove(dest);
+    if (!QFile::copy(icon.filePath(), dest)) { return std::nullopt; }
+    return dest.toStdString();
+}
+} // namespace
+
+std::optional<File> AppImage::load_appimage(const QString& appimage_path)
+{
+    const QFileInfo appimage_info(appimage_path);
+    const std::string fallback_name = appimage_info.completeBaseName().toStdString();
+
+    File file{.m_name = fallback_name,
+              .m_executable = appimage_path.toStdString(),
+              .m_description = "AppImage Application",
+              .m_launch_type = LaunchType::DIRECT};
+
+    QTemporaryDir temp_dir;
+    if (!temp_dir.isValid()) { return file; }
+
+    extract(appimage_path, "*.desktop", temp_dir.path());
+    QDirIterator it(temp_dir.path() + "/squashfs-root", {"*.desktop"}, QDir::Files, QDirIterator::Subdirectories);
+    if (it.hasNext())
+    {
+        // TryExec in an embedded entry refers to a path inside the image, so don't check it
+        auto entry = DesktopUtils::load_entry(it.nextFileInfo(), false);
+        if (!entry) { return std::nullopt; }
+
+        file = std::move(*entry);
+        file.m_executable = appimage_path.toStdString();
+        if (file.m_name.empty()) { file.m_name = fallback_name; }
+    }
+
+    // The entry's Icon= is normally a theme name that only exists inside the image, unless it's an absolute path
+    const bool has_icon_file = file.m_icon && file.m_icon->is_absolute() && std::filesystem::exists(*file.m_icon);
+    if (!has_icon_file)
+    {
+        if (auto icon = extract_icon(appimage_path, temp_dir.path())) { file.m_icon = std::move(icon); }
+    }
+    return file;
+}
 
 void AppImage::aggregate(siv::Vector<File>& files, std::unordered_map<std::string, siv::ID>& membership) const
 {
-    // find ~ -iname "*.appimage"
-    QProcess find_process;
-    find_process.start("find", {QDir::homePath(), "-iname", "*.appimage"});
-    if (!find_process.waitForFinished(10000)) // 10 seconds timeout for find
+    for (const auto& dir : m_dirs)
     {
-        find_process.kill();
-    }
-
-    QStringList appimage_paths = QString(find_process.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
-
-    for (const QString& appimage_path : appimage_paths)
-    {
-        if (appimage_path.isEmpty()) continue;
-
-        QFileInfo appimage_info(appimage_path);
-        std::string fallback_name = appimage_info.completeBaseName().toStdString();
-
-        bool processed = false;
-
-        QTemporaryDir temp_dir;
-        if (temp_dir.isValid())
+        QDirIterator it(QString::fromStdString(dir.m_path.string()),
+                        {"*.appimage"},
+                        QDir::Files | QDir::Executable,
+                        dir.m_recursive ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags);
+        while (it.hasNext())
         {
-            QString temp_path = temp_dir.path();
+            const QFileInfo info = it.nextFileInfo();
+            const QString path = info.absoluteFilePath();
+            const std::string key = path.toStdString();
 
-            QProcess extract_process;
-            extract_process.setWorkingDirectory(temp_path);
-            extract_process.start(appimage_path, {"--appimage-extract", "*.desktop"});
-            if (extract_process.waitForFinished(3000)) // 3 seconds timeout
+            auto cached = m_cache.find(key);
+            if (cached == m_cache.end() || cached->second.m_modified != info.lastModified())
             {
-                QDir squash_dir(temp_path + "/squashfs-root");
-                if (squash_dir.exists())
-                {
-                    QDirIterator it(
-                        squash_dir.path(), QStringList() << "*.desktop", QDir::Files, QDirIterator::Subdirectories);
-                    if (it.hasNext())
-                    {
-                        QString desktop_path = it.next();
-                        QFileInfo desktop_info(desktop_path);
-                        if (desktop_info.exists())
-                        {
-                            auto entry_opt = DesktopUtils::load_entry(desktop_info);
-                            processed = true;
-                            if (!entry_opt) { continue; }
-                            const File& entry = *entry_opt;
-                            std::string name = entry.m_name.empty() ? fallback_name : entry.m_name;
-
-                            File file{name,
-                                      std::filesystem::path(appimage_path.toStdString()),
-                                      entry.m_args,
-                                      entry.m_description,
-                                      entry.m_launch_type,
-                                      entry.m_icon};
-
-                            if (auto match = find_membership(membership, file))
-                            {
-                                siv::ID id = *match;
-                                register_membership(membership, file, id);
-                            }
-                            else
-                            {
-                                siv::ID id = files.push_back(file);
-                                register_membership(membership, file, id);
-                            }
-                        }
-                    }
-                }
+                cached = m_cache.insert_or_assign(key, CachedEntry{info.lastModified(), load_appimage(path)}).first;
             }
-        }
+            if (!cached->second.m_file) { continue; }
+            const File& file = *cached->second.m_file;
 
-        if (!processed)
-        {
-            File file{fallback_name,
-                      std::filesystem::path(appimage_path.toStdString()),
-                      "",
-                      "AppImage Application",
-                      LaunchType::DIRECT,
-                      std::nullopt};
-
-            if (auto match = find_membership(membership, file))
-            {
-                siv::ID id = *match;
-                register_membership(membership, file, id);
-            }
+            if (auto match = find_membership(membership, file)) { register_membership(membership, file, *match); }
             else
             {
                 siv::ID id = files.push_back(file);

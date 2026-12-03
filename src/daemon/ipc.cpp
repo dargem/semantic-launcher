@@ -117,6 +117,8 @@ void Server::onNewConnection()
                 this,
                 [this, client]()
                 {
+                    // Commands are newline terminated; wait for the rest if it arrived in pieces
+                    if (!client->canReadLine()) { return; }
                     QByteArray line = client->readLine();
                     Command cmd = parse_command(std::string_view(line.constData(), line.size()));
 

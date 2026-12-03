@@ -1,18 +1,28 @@
 #include "src/ranker/fuzzy_ranker.hpp"
 
 #include "src/configs.hpp"
+#include "src/utils/text_utils.hpp"
 #include <algorithm>
 #include <rapidfuzz/fuzz.hpp>
 #include <rapidfuzz/rapidfuzz_all.hpp>
 
-void FuzzyRanker::build_index(siv::Vector<File>& files) { m_files = &files; }
+void FuzzyRanker::build_index(siv::Vector<File>& files)
+{
+    m_files = &files;
+    m_keys.clear();
+    m_keys.reserve(files.size());
+    for (const auto& file : files) { m_keys.push_back(text_utils::to_lower(file.m_name)); }
+}
 
 std::vector<Result> FuzzyRanker::get_best(std::string_view query, size_t n) const
 {
-    if (query.empty() || n == 0) { return {}; }
+    if (!m_files || query.empty() || n == 0) { return {}; }
+
+    // Matching is case-insensitive, keys were lowercased in build_index
+    const std::string lowered_query = text_utils::to_lower(query);
+    query = lowered_query;
 
     rapidfuzz::fuzz::CachedPartialRatio<char> scorer(query);
-    rapidfuzz::fuzz::CachedRatio<char> exact_scorer(query);
 
     std::vector<Result> best_n;
     best_n.reserve(n);
@@ -29,9 +39,11 @@ std::vector<Result> FuzzyRanker::get_best(std::string_view query, size_t n) cons
         return scorer.similarity(opt) / 100.0;
     };
 
-    for (const auto& option : *m_files)
+    const auto& data = m_files->getData();
+    for (size_t i = 0; i < data.size(); ++i)
     {
-        std::string_view opt = option.m_name;
+        const File& option = data[i];
+        std::string_view opt = m_keys[i];
 
         if (opt.size() + 1 < query.size()) { continue; }
 

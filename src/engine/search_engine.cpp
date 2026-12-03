@@ -116,6 +116,7 @@ void SearchEngine::setAggregatorEnabled(int index, bool enabled)
 
 QVariant SearchResultModel::data(const QModelIndex& index, int role) const
 {
+    if (!index.isValid() || index.row() < 0 || index.row() >= m_results.size()) { return {}; }
     const auto& e = m_results[index.row()];
 
     switch (role)
@@ -126,7 +127,17 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
     case ScoreRole: return e.m_score;
     case DescriptionRole: return QString::fromStdString(e.m_file.m_description);
     case IsTerminalRole: return e.m_file.m_launch_type == LaunchType::TERMINAL;
-    case ArgsRole: return QString::fromStdString(e.m_file.m_args);
+    case ArgsRole:
+    {
+        // Display only: quote arguments containing spaces so the split stays visible
+        QStringList args;
+        for (const auto& arg : e.m_file.m_args)
+        {
+            const QString q = QString::fromStdString(arg);
+            args.push_back(q.contains(' ') || q.isEmpty() ? '"' + q + '"' : q);
+        }
+        return args.join(' ');
+    }
     case BreakdownRole:
     {
         QVariantList list;
@@ -144,7 +155,8 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
     }
     }
 
-    throw std::runtime_error("Invalid Role Requested");
+    // Qt may ask for roles we don't provide (e.g. DisplayRole for accessibility)
+    return {};
 }
 
 QHash<int, QByteArray> SearchResultModel::roleNames() const

@@ -1,59 +1,52 @@
 #include "src/launcher/launcher.hpp"
 
-#include "src/configs.hpp"
-#include "src/data/result.hpp"
 #include <QProcess>
-#include <QProcessEnvironment>
-#include <qprocess.h>
+#include <QStandardPaths>
+#include <QStringList>
 #include <stdexcept>
 
-Launcher::Launcher()
+Launcher::Launcher(QProcessEnvironment env) : m_env(std::move(env))
 {
-    for (auto term : configs::TERMINALS)
+    for (const auto& term : configs::TERMINALS)
     {
-        QProcess which;
-        which.start("which", {QString::fromStdString(term)});
-        if (which.waitForFinished() && which.exitCode() == 0)
+        if (!QStandardPaths::findExecutable(QString::fromStdString(term.m_name)).isEmpty())
         {
-            m_terminal_name = term;
-            break;
+            m_terminal = term;
+            return;
         }
     }
-
-    if (!m_terminal_name.empty()) return;
     throw std::runtime_error("No terminal found, check configs.hpp");
 }
 
-void Launcher::launch(File& f) const
+void Launcher::launch(const File& f) const
 {
-    QString program = QString::fromStdString(f.m_executable.string());
-    QStringList arguments = QProcess::splitCommand(QString::fromStdString(f.m_args));
+    QStringList command{QString::fromStdString(f.m_executable.string())};
+    for (const auto& arg : f.m_args) { command.push_back(QString::fromStdString(arg)); }
 
     QProcess process;
-    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    env.remove("QT_WAYLAND_SHELL_INTEGRATION");
-    process.setProcessEnvironment(env);
+    process.setProcessEnvironment(m_env);
 
     switch (f.m_launch_type)
     {
     case LaunchType::TERMINAL:
     {
-        QString inner_cmd = program;
-        for (const QString& arg : arguments) inner_cmd += " " + arg;
-        inner_cmd += "; exec bash";
+        // The command is passed to sh as positional parameters, so no quoting is needed. Once it exits
+        // the terminal stays open in the user's shell so its output can still be read.
+        QStringList args;
+        for (const auto& flag : m_terminal.m_flags) { args.push_back(QString::fromStdString(flag)); }
+        args << "sh" << "-c" << R"("$@"; exec "${SHELL:-sh}")" << "sh";
+        args += command;
 
-        QStringList term_args = {"-e", "bash", "-c", inner_cmd};
-        process.setProgram(QString::fromStdString(m_terminal_name));
-        process.setArguments(term_args);
-        process.startDetached();
+        process.setProgram(QString::fromStdString(m_terminal.m_name));
+        process.setArguments(args);
         break;
     }
     case LaunchType::DIRECT:
     {
-        process.setProgram(program);
-        process.setArguments(arguments);
-        process.startDetached();
+        process.setProgram(command.takeFirst());
+        process.setArguments(command);
         break;
     }
     }
+    process.startDetached();
 }
