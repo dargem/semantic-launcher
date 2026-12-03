@@ -149,14 +149,14 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
 
 QHash<int, QByteArray> SearchResultModel::roleNames() const
 {
-    return {{NameRole, "Name"},
-            {IconRole, "Icon"},
+    return {{NameRole, "name"},
+            {IconRole, "icon"},
             {ExecRole, "execPath"},
-            {ScoreRole, "Score"},
-            {DescriptionRole, "Description"},
-            {IsTerminalRole, "IsTerminal"},
-            {ArgsRole, "Args"},
-            {BreakdownRole, "Breakdown"}};
+            {ScoreRole, "score"},
+            {DescriptionRole, "description"},
+            {IsTerminalRole, "isTerminal"},
+            {ArgsRole, "args"},
+            {BreakdownRole, "breakdown"}};
 }
 
 void SearchResultModel::set_results(const QList<Result>& results)

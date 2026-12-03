@@ -56,11 +56,24 @@ qt_add_executable(semantic-launcher
 
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/models DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(semantic-launcher
     URI SemanticLauncher
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/Theme.qml
+        qml/components/AppIcon.qml
+        qml/components/BusyBanner.qml
+        qml/components/Collapsible.qml
+        qml/components/Divider.qml
+        qml/components/ResultDelegate.qml
+        qml/components/ResultDetails.qml
+        qml/components/ScoreBadge.qml
+        qml/components/SearchBar.qml
+        qml/components/SettingToggle.qml
+        qml/components/SettingsPanel.qml
 )
 
 target_link_libraries(semantic-launcher

@@ -1,0 +1,144 @@
+import QtQuick
+import SemanticLauncher
+
+// One search result row. Hovering the info sign expands it to show ResultDetails.
+Rectangle {
+    id: row
+
+    // Model roles
+    required property int index
+    required property string name
+    required property string icon
+    required property string execPath
+    required property real score
+    required property string description
+    required property bool isTerminal
+    required property string args
+    required property var breakdown
+
+    property bool current: false
+    readonly property bool expanded: infoArea.containsMouse
+    signal activated()
+
+    readonly property real targetHeight: header.height + (expanded ? details.implicitHeight + 12 : 0)
+    property real animatedHeight: targetHeight
+    Behavior on animatedHeight {
+        NumberAnimation { duration: Theme.fastDuration; easing.type: Easing.OutCubic }
+    }
+
+    // Rounded so rows below never land on fractional pixels while this one animates
+    height: Math.round(animatedHeight)
+    clip: true
+    radius: 14
+    border.width: 1
+    border.color: current ? Theme.accent : (hoverArea.containsMouse ? Theme.borderHover : Theme.border)
+    color: current ? Theme.selected : (hoverArea.containsMouse ? Theme.hover : "transparent")
+
+    MouseArea {
+        id: hoverArea
+        anchors.fill: parent
+        hoverEnabled: true
+        onClicked: row.activated()
+    }
+
+    Item {
+        id: header
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: 64
+
+        AppIcon {
+            id: appIcon
+            anchors.left: parent.left
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            icon: row.icon
+            terminal: row.isTerminal
+        }
+
+        Column {
+            anchors.left: appIcon.right
+            anchors.leftMargin: 12
+            anchors.right: badges.left
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+
+            Text {
+                width: parent.width
+                text: row.name
+                color: Theme.textPrimary
+                font.pixelSize: 18
+                font.weight: Font.Medium
+                elide: Text.ElideRight
+            }
+
+            Text {
+                width: parent.width
+                text: row.description.length > 0 ? row.description : "No description available"
+                color: Theme.textMuted
+                font.pixelSize: 12
+                elide: Text.ElideRight
+            }
+        }
+
+        Row {
+            id: badges
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+
+            ScoreBadge {
+                score: row.score
+            }
+
+            // Info sign: hover to expand the row with launch + ranking details
+            Rectangle {
+                width: 26
+                height: 26
+                radius: 13
+                color: row.expanded ? Theme.accent : "transparent"
+                border.color: row.expanded ? Theme.accentLight : Theme.borderHover
+                border.width: 1
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "i"
+                    color: row.expanded ? Theme.textBright : Theme.textMuted
+                    font.pixelSize: 14
+                    font.weight: Font.Bold
+                    font.italic: true
+                    font.family: "serif"
+                }
+
+                MouseArea {
+                    id: infoArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    // Swallow clicks so the info sign doesn't launch the app
+                    acceptedButtons: Qt.AllButtons
+                }
+            }
+        }
+    }
+
+    ResultDetails {
+        id: details
+        anchors.top: header.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 16
+        anchors.rightMargin: 16
+        execPath: row.execPath
+        args: row.args
+        icon: row.icon
+        terminal: row.isTerminal
+        breakdown: row.breakdown
+        opacity: row.expanded ? 1 : 0
+        visible: opacity > 0
+
+        Behavior on opacity { NumberAnimation { duration: Theme.fastDuration } }
+    }
+}

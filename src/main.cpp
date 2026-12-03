@@ -2,6 +2,8 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlProperty>
+#include <QRegion>
 #include <QSocketNotifier>
 #include <QTimer>
 #include <QWindow>
@@ -157,6 +159,23 @@ int main(int argc, char* argv[])
                          &QWindow::heightChanged,
                          window,
                          [window, layer_shell]() { layer_shell->setDesiredSize(window->size()); });
+
+        // The surface stays a fixed size and only the panel inside animates; mask input to the panel
+        // so clicks on the transparent remainder reach whatever is underneath. The zero-interval
+        // timer coalesces the per-frame region updates of an animation into one per event loop pass.
+        QQmlProperty input_region(window, "inputRegion");
+        auto* mask_timer = new QTimer(window);
+        mask_timer->setSingleShot(true);
+        mask_timer->setInterval(0);
+        QObject::connect(mask_timer,
+                         &QTimer::timeout,
+                         window,
+                         [window, input_region]()
+                         { window->setMask(QRegion(input_region.read().toRectF().toAlignedRect())); });
+        input_region.connectNotifySignal(mask_timer, SLOT(start()));
+        // The Wayland surface only exists while mapped, so reapply the mask on every show
+        QObject::connect(window, &QWindow::visibleChanged, mask_timer, qOverload<>(&QTimer::start));
+        mask_timer->start();
 
         // Once the window gains focus after being mapped in Exclusive mode,
         // drop interactivity to OnDemand so users can click away to other apps.
