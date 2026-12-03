@@ -12,6 +12,8 @@ public:
 
     std::vector<Result> get_best(std::string_view query, size_t n) const override;
 
+    std::string_view name() const override { return "Fuzzy (description)"; }
+
 private:
     const siv::Vector<File>* m_files{nullptr};
 };

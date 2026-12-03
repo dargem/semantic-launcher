@@ -16,7 +16,9 @@ public:
         ExecRole,
         ScoreRole,
         DescriptionRole,
-        IsTerminalRole
+        IsTerminalRole,
+        ArgsRole,
+        BreakdownRole
     };
 
     int rowCount(const QModelIndex& = QModelIndex()) const override { return m_results.size(); }

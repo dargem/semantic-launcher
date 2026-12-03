@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 // Whether its terminal or direct launched
 enum class LaunchType
@@ -20,9 +21,20 @@ struct File
     std::optional<std::filesystem::path> m_icon{};
 };
 
+// How a single ranker contributed to a fused result
+struct RankerContribution
+{
+    std::string m_ranker{};
+    double m_weight{0.0};
+    bool m_enabled{false};               // false if the ranker was skipped (weight <= 0)
+    std::optional<double> m_raw_score{}; // empty if the ranker did not return this result
+    double m_contribution{0.0};          // share of the fused score; contributions sum to m_score
+};
+
 /* A result of the search */
 struct Result
 {
     File m_file;
-    float m_score; // Score of a result: [0, 1] 1 is ideal
+    float m_score;                                 // Score of a result: [0, 1] 1 is ideal
+    std::vector<RankerContribution> m_breakdown{}; // Filled in by Database when fusing rankers
 };

@@ -15,6 +15,8 @@ public:
 
     std::vector<Result> get_best(std::string_view query, size_t n) const override;
 
+    std::string_view name() const override { return "Semantic"; }
+
 private:
     Embedder m_embedder;
     unum::usearch::index_dense_t m_vector_db;

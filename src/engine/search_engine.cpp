@@ -5,6 +5,8 @@
 #include "src/ranker/semantic_ranker.hpp"
 #include <QProcess>
 #include <QString>
+#include <QVariantList>
+#include <QVariantMap>
 #include <fcntl.h>
 #include <memory>
 #include <stdexcept>
@@ -42,6 +44,22 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
     case ScoreRole: return e.m_score;
     case DescriptionRole: return QString::fromStdString(e.m_file.m_description);
     case IsTerminalRole: return e.m_file.m_launch_type == LaunchType::TERMINAL;
+    case ArgsRole: return QString::fromStdString(e.m_file.m_args);
+    case BreakdownRole:
+    {
+        QVariantList list;
+        for (const auto& c : e.m_breakdown)
+        {
+            QVariantMap entry{{"ranker", QString::fromStdString(c.m_ranker)},
+                              {"weight", c.m_weight},
+                              {"enabled", c.m_enabled},
+                              {"matched", c.m_raw_score.has_value()},
+                              {"score", c.m_raw_score.value_or(0.0)},
+                              {"contribution", c.m_contribution}};
+            list.append(entry);
+        }
+        return list;
+    }
     }
 
     throw std::runtime_error("Invalid Role Requested");
@@ -54,7 +72,9 @@ QHash<int, QByteArray> SearchResultModel::roleNames() const
             {ExecRole, "execPath"},
             {ScoreRole, "Score"},
             {DescriptionRole, "Description"},
-            {IsTerminalRole, "IsTerminal"}};
+            {IsTerminalRole, "IsTerminal"},
+            {ArgsRole, "Args"},
+            {BreakdownRole, "Breakdown"}};
 }
 
 void SearchResultModel::set_results(const QList<Result>& results)

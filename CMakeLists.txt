@@ -11,7 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 include(FetchContent)
 FetchContent_Declare(usearch 
     GIT_REPOSITORY https://github.com/unum-cloud/USearch.git
-    GIT_TAG main
+    GIT_TAG a985f77553d2d58d5ef1516eafaae81480bb3c30 # v2.26.6 (newer main drops usearch::usearch)
 )
 FetchContent_MakeAvailable(usearch)
 
@@ -23,7 +23,7 @@ FetchContent_MakeAvailable(llama_cpp)
 
 FetchContent_Declare(rapidfuzz
   GIT_REPOSITORY https://github.com/rapidfuzz/rapidfuzz-cpp.git
-  GIT_TAG main)
+  GIT_TAG 82662f3623b3ca3645e543f677fc32fb8bd1fb95) # v3.3.4
 FetchContent_MakeAvailable(rapidfuzz)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Network)

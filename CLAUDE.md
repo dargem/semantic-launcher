@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Wayland-native (Qt6 + LayerShellQt) application launcher for Linux that fuses fuzzy matching (rapidfuzz) with semantic vector search (llama.cpp embeddings + usearch). C++23.
+
+## Commands
+
+```bash
+# Configure + build (matches CI; deps usearch, llama.cpp, rapidfuzz are pulled via FetchContent)
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target semantic-launcher
+
+# Formatting check (CI fails on any diff)
+find src -type f \( -name "*.cpp" -o -name "*.hpp" \) -exec clang-format --dry-run --Werror {} +
+# Apply formatting
+find src -type f \( -name "*.cpp" -o -name "*.hpp" \) -exec clang-format -i {} +
+
+# Run
+./build/semantic-launcher            # foreground (or toggles a running daemon)
+./build/semantic-launcher --daemon   # index once, UI hidden; control with --toggle/--show/--hide/--status/--quit
+```
+
+There is no test suite. CMake requires `mandb` and `whatis` on the system, and a GGUF embedding model at `models/model.gguf` (copied into the build dir at configure time; can be overridden with `SEMANTIC_LAUNCHER_MODEL_PATH`).
+
+## Architecture
+
+Includes are written relative to the repo root (`#include "src/data/database.hpp"`).
+
+**Startup flow** (`src/main.cpp`): parses CLI args into `ipc::Command`. Any non-daemon command is a client: it sends the command over a `QLocalSocket` (`src/daemon/ipc.*`) to a running daemon and exits. Otherwise it constructs `SearchEngine` (which does all indexing up front), loads `qml/Main.qml`, configures the LayerShellQt overlay, starts the `ipc::Server`, and routes `SIGUSR1` (toggle) / `SIGINT` / `SIGTERM` through a socketpair into the Qt event loop.
+
+**Data pipeline**:
+1. **Aggregators** (`src/data/sources/`, implement `IAggregate`) discover launchable items into a shared `siv::Vector<File>` (stable-ID sparse vector, `src/utils/index_vector.hpp`). Dedup is via a `membership` map keyed on name and on `executable filename + '\0' + args` (so e.g. multiple Steam games sharing one executable stay distinct). Active aggregators are chosen in `configs::AGGREGATORS`; each also self-checks `check_applicable()`. Pacman is currently commented out there.
+2. **Rankers** (`src/ranker/`, implement `IRanker`) get `build_index(files)` once after aggregation and answer `get_best(query, n)` with scores in [0, 1]. Current rankers: `FuzzyRanker` (name), `FuzzyDescRanker` (description), `SemanticRanker` (embeds `m_description` via `Embedder`, L2 search in usearch, score = `1/(1+dist)`; files with empty descriptions are not indexed).
+3. **Fusion** (`Database::get_best`, `src/data/database.cpp`): weighted CombSUM over each ranker's top `max(n, 50)` candidates, keyed by file name. A candidate's score is normalized by the sum of weights of the rankers that *returned* it (not total weight), so a ranker that doesn't apply to an item doesn't dilute its score. Rankers with weight ≤ 0 are skipped entirely. Weights live in `src/configs.hpp` (`FUZZY_WEIGHT`, `SEMANTIC_WEIGHT`).
+
+**UI bridge** (`src/engine/search_engine.*`): `SearchEngine` is exposed to QML as the `searchEngine` context property; `search()` is called on every keystroke (returns top 7) and `launch(index)` on activation. `SearchResultModel` is a `QAbstractListModel` with roles `Name`, `Icon`, `execPath`, `Score`, `Description`, `IsTerminal`.
+
+**Launching** (`src/launcher/`): `File::m_launch_type` decides direct exec vs. running inside a terminal; the terminal is the first available entry in `configs::TERMINALS`.
+
+## Configuration
+
+All tunables are compile-time constants in `src/configs.hpp` (model name/path resolution, aggregators, ranker weights, terminal preference list, fuzzy exact-match cutoff). The README's mention of `SEMANTIC_ACCEPTED_K` / `FUZZY_ACCEPTED_*` is outdated.
+
+## Style
+
+`.clang-format` (LLVM-based, Allman braces, 4-space indent, 120 columns, short blocks/ifs on one line allowed) is enforced in CI. Members use `m_` prefix; functions and variables are `snake_case`.

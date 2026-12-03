@@ -99,9 +99,20 @@ Window {
                 spacing: 8
 
                 delegate: Rectangle {
+                    id: delegateRoot
+                    property bool expanded: infoArea.containsMouse
+
                     width: ListView.view.width
-                    height: 64
+                    height: header.height + (expanded ? detailsColumn.implicitHeight + 12 : 0)
+                    clip: true
                     radius: 14
+
+                    Behavior on height {
+                        NumberAnimation {
+                            duration: 120
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                     border.width: 1
                     border.color: ListView.isCurrentItem ? "#5e81ac" : (hoverArea.containsMouse ? "#4c566a" : "#2e3440")
                     color: ListView.isCurrentItem ? "#263040" : (hoverArea.containsMouse ? "#212733" : "transparent")
@@ -116,6 +127,13 @@ Window {
                             root.hide()
                         }
                     }
+
+                    Item {
+                        id: header
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: 64
 
                     Row {
                         anchors.left: parent.left
@@ -193,12 +211,12 @@ Window {
                         }
                     }
 
-                    Column {
+                    Row {
                         id: badgeColumn
                         anchors.right: parent.right
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
+                        spacing: 8
 
                         Rectangle {
                             width: 58
@@ -237,6 +255,155 @@ Window {
                                 color: "#f8fafc"
                                 font.pixelSize: 12
                                 font.weight: Font.Bold
+                            }
+                        }
+
+                        // Info sign: hover to expand the row with launch + ranking details
+                        Rectangle {
+                            width: 26
+                            height: 26
+                            radius: 13
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: delegateRoot.expanded ? "#5e81ac" : "transparent"
+                            border.color: delegateRoot.expanded ? "#81a1c1" : "#4c566a"
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "i"
+                                color: delegateRoot.expanded ? "#f8fafc" : "#9ca3af"
+                                font.pixelSize: 14
+                                font.weight: Font.Bold
+                                font.italic: true
+                                font.family: "serif"
+                            }
+
+                            MouseArea {
+                                id: infoArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                // Swallow clicks so the info sign doesn't launch the app
+                                acceptedButtons: Qt.AllButtons
+                            }
+                        }
+                    }
+                    }
+
+                    Column {
+                        id: detailsColumn
+                        anchors.top: header.bottom
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 16
+                        spacing: 4
+                        opacity: delegateRoot.expanded ? 1 : 0
+                        visible: opacity > 0
+
+                        Behavior on opacity {
+                            NumberAnimation { duration: 120 }
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: 1
+                            color: "#2e3440"
+                        }
+
+                        Item { width: 1; height: 2 }
+
+                        Repeater {
+                            model: [
+                                { label: "Launch", value: execPath + (Args.length > 0 ? " " + Args : "") },
+                                { label: "Mode", value: IsTerminal ? "Terminal" : "Direct" },
+                                { label: "Icon", value: Icon.length > 0 ? Icon : "—" }
+                            ]
+
+                            delegate: Row {
+                                width: detailsColumn.width
+                                spacing: 8
+
+                                Text {
+                                    width: 56
+                                    text: modelData.label
+                                    color: "#6b7280"
+                                    font.pixelSize: 12
+                                }
+
+                                Text {
+                                    width: parent.width - 64
+                                    text: modelData.value
+                                    color: "#d1d5db"
+                                    font.pixelSize: 12
+                                    font.family: "monospace"
+                                    elide: Text.ElideMiddle
+                                }
+                            }
+                        }
+
+                        Item { width: 1; height: 4 }
+
+                        Text {
+                            text: "Ranker breakdown"
+                            color: "#6b7280"
+                            font.pixelSize: 12
+                        }
+
+                        Repeater {
+                            model: Breakdown
+
+                            delegate: Row {
+                                width: detailsColumn.width
+                                spacing: 8
+                                opacity: modelData.enabled && modelData.matched ? 1 : 0.5
+
+                                Text {
+                                    width: 150
+                                    text: modelData.ranker
+                                    color: "#d1d5db"
+                                    font.pixelSize: 12
+                                }
+
+                                Text {
+                                    width: 70
+                                    text: "w " + Number(modelData.weight).toFixed(2)
+                                    color: "#9ca3af"
+                                    font.pixelSize: 12
+                                    font.family: "monospace"
+                                }
+
+                                Text {
+                                    width: 110
+                                    text: !modelData.enabled ? "disabled"
+                                          : !modelData.matched ? "no match"
+                                          : "raw " + Math.round(modelData.score * 100) + "%"
+                                    color: "#9ca3af"
+                                    font.pixelSize: 12
+                                    font.family: "monospace"
+                                }
+
+                                // Bar showing this ranker's share of the fused score
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 120
+                                    height: 6
+                                    radius: 3
+                                    color: "#2e3440"
+
+                                    Rectangle {
+                                        width: parent.width * Math.max(0, Math.min(1, modelData.contribution))
+                                        height: parent.height
+                                        radius: 3
+                                        color: "#81a1c1"
+                                    }
+                                }
+
+                                Text {
+                                    text: modelData.matched ? "+" + Math.round(modelData.contribution * 100) + "%" : ""
+                                    color: "#d1d5db"
+                                    font.pixelSize: 12
+                                    font.family: "monospace"
+                                }
                             }
                         }
                     }

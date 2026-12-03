@@ -16,4 +16,7 @@ public:
 
     // Returns the best n results matching the query, sorted descending by score
     virtual std::vector<Result> get_best(std::string_view query, size_t n) const = 0;
+
+    // Human readable name, shown in the per-ranker score breakdown
+    virtual std::string_view name() const = 0;
 };
