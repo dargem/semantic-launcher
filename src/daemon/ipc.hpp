@@ -37,11 +37,16 @@ class Server : public QObject
 public:
     using Handler = std::function<void(Command, QLocalSocket*)>;
 
-    explicit Server(Handler handler, QObject* parent = nullptr);
+    explicit Server(QObject* parent = nullptr);
     ~Server() override;
 
+    // Claims the socket, failing if another instance is running. Call it before slow startup work so other
+    // instances see this one straight away; commands sent meanwhile wait until the event loop runs.
     bool listen();
     void close();
+
+    // Called for every command received; set it before the event loop starts
+    void set_handler(Handler handler) { m_handler = std::move(handler); }
 
 private slots:
     void onNewConnection();

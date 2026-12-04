@@ -30,7 +30,7 @@ public:
         bool m_enabled{true};
     };
 
-    // Aggregates files from the enabled aggregators and builds every ranker's index
+    // Starts with no files: call reaggregate() to fill it
     Database(std::vector<WeightedRanker> rankers, std::vector<ToggleableAggregator> aggregators);
 
     // Queries all active rankers and fuses rankings using Weighted CombSUM
@@ -46,7 +46,8 @@ public:
     // Only flips the flag, call reaggregate() afterwards to apply it
     void set_aggregator_enabled(size_t index, bool enabled);
 
-    // Discards all files and re-runs the enabled aggregators, then rebuilds every ranker's index
+    // Discards all files and re-runs the enabled aggregators, then rebuilds every ranker's index. An aggregator
+    // that throws is logged and skipped, keeping whatever it added before failing.
     void reaggregate();
 
 private:

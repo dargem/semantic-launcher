@@ -1,4 +1,5 @@
-cmake_minimum_required(VERSION 3.21)
+# 3.28 for FetchContent_Declare(EXCLUDE_FROM_ALL)
+cmake_minimum_required(VERSION 3.28)
 
 project(semantic-launcher VERSION 0.1.0 LANGUAGES CXX)
 
@@ -15,9 +16,14 @@ FetchContent_Declare(usearch
 )
 FetchContent_MakeAvailable(usearch)
 
+# llama.cpp is linked statically and kept out of `cmake --install`: otherwise installing would also copy its
+# shared libraries, headers and CMake/pkg-config files into the prefix, clashing with a system llama.cpp
+set(BUILD_SHARED_LIBS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 FetchContent_Declare(llama_cpp
     GIT_REPOSITORY https://github.com/ggerganov/llama.cpp
     GIT_TAG b10830
+    EXCLUDE_FROM_ALL
 )
 FetchContent_MakeAvailable(llama_cpp)
 
@@ -88,4 +94,7 @@ target_link_libraries(semantic-launcher
     PRIVATE rapidfuzz::rapidfuzz
 )
 
+include(GNUInstallDirs)
 install(TARGETS semantic-launcher)
+# resolve_model_path() looks in <bin>/../share/semantic-launcher/models
+install(DIRECTORY models/ DESTINATION ${CMAKE_INSTALL_DATADIR}/semantic-launcher/models)

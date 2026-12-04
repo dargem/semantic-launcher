@@ -128,10 +128,24 @@ int main(int argc, char* argv[])
         QGuiApplication::setApplicationName("semantic-launcher");
         QGuiApplication::setQuitOnLastWindowClosed(false);
 
-        std::cout << "[daemon] Indexing applications..." << std::endl;
+        // Claim the socket before the slow part of startup, so a command sent meanwhile reaches this instance
+        // (and is answered once the event loop runs) instead of finding no daemon or starting a second one
+        ipc::Server server;
+        if (!server.listen()) return 1;
+
         Launcher launcher(launch_env);
+        // Loads the embedding model, then indexes on a worker thread while the event loop runs
         SearchEngine search_engine(launcher);
-        std::cout << "[daemon] Indexing complete. Launcher ready." << std::endl;
+        std::cout << "[daemon] Indexing applications in the background..." << std::endl;
+        QObject::connect(&search_engine,
+                         &SearchEngine::busyChanged,
+                         &app,
+                         [&search_engine]()
+                         {
+                             if (search_engine.busy()) return;
+                             std::cout << "[daemon] Indexing complete: " << search_engine.file_count() << " items."
+                                       << std::endl;
+                         });
 
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("searchEngine", &search_engine);
@@ -238,7 +252,7 @@ int main(int argc, char* argv[])
             else show_launcher();
         };
 
-        ipc::Server server(
+        server.set_handler(
             [&](ipc::Command cmd, QLocalSocket* client)
             {
                 switch (cmd)
@@ -256,7 +270,8 @@ int main(int argc, char* argv[])
                     client->write("ok: hide\n");
                     break;
                 case ipc::Command::STATUS:
-                    client->write(window->isVisible() ? "running (visible)\n" : "running (hidden)\n");
+                    client->write(window->isVisible() ? "running (visible" : "running (hidden");
+                    client->write(search_engine.busy() ? ", indexing)\n" : ")\n");
                     break;
                 case ipc::Command::PING: client->write("pong\n"); break;
                 case ipc::Command::QUIT:
@@ -270,8 +285,6 @@ int main(int argc, char* argv[])
                 default: client->write("error: unknown command\n"); break;
                 }
             });
-
-        if (!server.listen()) return 1;
 
         setup_signals(&app, toggle_launcher);
 

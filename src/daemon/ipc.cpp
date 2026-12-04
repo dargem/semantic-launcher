@@ -70,8 +70,7 @@ bool send_command(Command command, QString* response, int timeout_ms)
     return true;
 }
 
-Server::Server(Handler handler, QObject* parent)
-    : QObject(parent), m_server(this), m_path(socket_path()), m_handler(std::move(handler))
+Server::Server(QObject* parent) : QObject(parent), m_server(this), m_path(socket_path())
 { connect(&m_server, &QLocalServer::newConnection, this, &Server::onNewConnection); }
 
 Server::~Server() { close(); }

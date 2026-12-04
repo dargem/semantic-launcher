@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import SemanticLauncher
 
-// Shown while aggregators re-run; results stay frozen until it finishes
+// Shown while indexing (at startup, or after a source is toggled); results stay frozen until it finishes
 Collapsible {
     open: searchEngine.busy
 
@@ -18,7 +18,7 @@ Collapsible {
         }
 
         Text {
-            text: "Re-aggregating sources, searches are paused…"
+            text: "Indexing sources, searches are paused…"
             color: Theme.warning
             font.pixelSize: 13
             anchors.verticalCenter: parent.verticalCenter

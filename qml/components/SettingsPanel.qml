@@ -47,7 +47,7 @@ Collapsible {
         }
 
         Text {
-            text: searchEngine.busy ? "re-aggregating…" : searchEngine.fileCount + " items indexed"
+            text: searchEngine.busy ? "indexing…" : searchEngine.fileCount + " items indexed"
             color: searchEngine.busy ? Theme.warning : Theme.borderHover
             font.pixelSize: 12
         }

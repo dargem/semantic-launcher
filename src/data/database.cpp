@@ -1,6 +1,8 @@
 #include "src/data/database.hpp"
 
 #include <algorithm>
+#include <exception>
+#include <iostream>
 #include <malloc.h>
 #include <optional>
 #include <unordered_map>
@@ -8,7 +10,8 @@
 // No rankers or aggregators should be null
 Database::Database(std::vector<WeightedRanker> rankers, std::vector<ToggleableAggregator> aggregators)
     : m_rankers(std::move(rankers)), m_aggregators(std::move(aggregators))
-{ reaggregate(); }
+{
+}
 
 void Database::set_ranker_enabled(size_t index, bool enabled)
 {
@@ -28,7 +31,16 @@ void Database::reaggregate()
     for (const auto& [aggregator, enabled] : m_aggregators)
     {
         if (!enabled || !aggregator->check_applicable()) { continue; }
-        aggregator->aggregate(m_files, m_file_membership);
+        // This usually runs on a worker thread, where an escaping exception would terminate the program. The
+        // rankers below are rebuilt either way, so their indexes still match m_files.
+        try
+        {
+            aggregator->aggregate(m_files, m_file_membership);
+        }
+        catch (const std::exception& e)
+        {
+            std::cerr << "[daemon] Source \"" << aggregator->name() << "\" failed: " << e.what() << '\n';
+        }
     }
 
     // Disabled rankers are indexed too so re-enabling them is instant

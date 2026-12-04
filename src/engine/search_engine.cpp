@@ -8,7 +8,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <fcntl.h>
-#include <malloc.h>
 #include <memory>
 #include <stdexcept>
 #include <sys/types.h>
@@ -55,7 +54,7 @@ std::vector<Database::ToggleableAggregator> default_aggregators()
 
 SearchEngine::SearchEngine(Launcher launcher, QObject* parent)
     : QObject(parent), m_model(), m_database(default_rankers(), default_aggregators()), m_launcher(launcher)
-{ malloc_trim(0); }
+{ start_reaggregation(); }
 
 SearchEngine::~SearchEngine()
 {
@@ -98,7 +97,11 @@ void SearchEngine::setAggregatorEnabled(int index, bool enabled)
     if (busy() || index < 0) { return; }
     m_database.set_aggregator_enabled(static_cast<size_t>(index), enabled);
     emit settingsChanged();
+    start_reaggregation();
+}
 
+void SearchEngine::start_reaggregation()
+{
     m_worker = QThread::create([this] { m_database.reaggregate(); });
     connect(m_worker,
             &QThread::finished,
