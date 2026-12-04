@@ -192,4 +192,8 @@ inline constexpr std::array<std::string_view, 24> DESCRIPTION_STOP_WORDS = {
 inline constexpr double TYPO_SIMILARITY_CUTOFF = 0.75;
 inline constexpr double TYPO_SCORE_SCALE = 0.7;
 
+// Most store tags appended to a Steam game's description (most voted first, skipping tags whose words the
+// description already has)
+inline constexpr size_t STEAM_MAX_TAGS = 8;
+
 } // namespace configs

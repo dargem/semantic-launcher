@@ -49,6 +49,7 @@ qt_add_executable(semantic-launcher
     src/launcher/launcher.cpp
     src/data/sources/appimage.cpp
     src/utils/desktop_utils.cpp
+    src/utils/steam_metadata.cpp
     src/daemon/ipc.cpp
     src/ranker/fuzzy_ranker.cpp
     src/ranker/semantic_ranker.cpp

@@ -1,6 +1,7 @@
 #include "src/data/sources/application.hpp"
 #include "src/data/result.hpp"
 #include "src/utils/desktop_utils.hpp"
+#include "src/utils/steam_metadata.hpp"
 #include <QDir>
 #include <QDirIterator>
 #include <QStandardPaths>
@@ -29,6 +30,7 @@ void Application::aggregate(std::vector<File>& files, std::unordered_map<std::st
     // Desktop file IDs already seen. Folders are ordered by precedence (user before system), and the first file
     // with a given ID wins even if it isn't listed: that's how a user override hides or replaces a system entry.
     std::unordered_set<std::string> seen_ids;
+    SteamMetadata steam; // Only reads Steam's files if a Steam game turns up
 
     for (const auto& folder : m_desktop_folders)
     {
@@ -46,6 +48,7 @@ void Application::aggregate(std::vector<File>& files, std::unordered_map<std::st
 
             auto entry_opt = DesktopUtils::load_entry(desktop_file);
             if (!entry_opt) { continue; }
+            steam.enrich(*entry_opt);
             const File& entry = *entry_opt;
 
             if (auto match = find_membership(membership, entry))
