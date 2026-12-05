@@ -33,7 +33,7 @@ public:
     // Starts with no files: call reaggregate() to fill it
     Database(std::vector<WeightedRanker> rankers, std::vector<ToggleableAggregator> aggregators);
 
-    // Queries all active rankers and fuses their rankings using weighted reciprocal rank fusion
+    // Queries all active rankers and fuses their scores with a weighted power sum
     std::vector<Result> get_best(std::string_view query, size_t n) const;
 
     const std::vector<WeightedRanker>& rankers() const { return m_rankers; }

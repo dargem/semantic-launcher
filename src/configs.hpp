@@ -90,7 +90,7 @@ enum class AggregatorKind
 struct RankerSetting
 {
     RankerKind m_kind;
-    double m_weight; // Reciprocal rank fusion weight, used while the ranker is enabled
+    double m_weight; // Fusion weight, used while the ranker is enabled
     bool m_enabled;
 };
 
@@ -100,20 +100,25 @@ struct AggregatorSetting
     bool m_enabled; // Aggregators additionally self-check check_applicable()
 };
 
-// Reciprocal rank fusion: a ranker adds weight / (RRF_K + rank) for each result it returns (rank starts at 1).
-// Larger k flattens the gap between top and lower ranks, favouring results that several rankers agree on.
-inline constexpr double RRF_K = 60.0;
+// Power-sum fusion: a result's score is sum(weight * score^FUSION_POWER) / sum(active weights), where a ranker that
+// didn't return the result adds nothing. Unlike rank fusion this keeps each ranker's confidence, so a weak semantic
+// guess can't outrank a near-exact name match. A power above 1 lets one confident ranker outweigh several lukewarm
+// ones (1 is a plain weighted sum). Relies on ranker scores being comparable, so recheck it if the semantic
+// floor/ceiling below change. Weights and power were tuned offline on labelled queries; results were flat for
+// powers 1.5-3, semantic 0.5-1, keywords 1-2 and description 0-0.2.
+inline constexpr double FUSION_POWER = 2.0;
 
-// Reciprocal rank fusion weights for rankers
-inline constexpr double FUZZY_WEIGHT = 0.6;
-inline constexpr double SEMANTIC_WEIGHT = 0.8;
-inline constexpr double KEYWORD_WEIGHT = 0.6;
+// Fusion weights for rankers
+inline constexpr double FUZZY_NAME_WEIGHT = 1.0;
+inline constexpr double SEMANTIC_WEIGHT = 0.7;
+inline constexpr double FUZZY_DESC_WEIGHT = 0.1; // Mostly redundant with the semantic and keyword rankers
+inline constexpr double KEYWORD_WEIGHT = 1.5;
 
 // Order here is the order rankers appear in the settings panel and score breakdown
 inline const std::vector<RankerSetting> DEFAULT_RANKERS = {
-    {.m_kind = RankerKind::FUZZY_NAME, .m_weight = FUZZY_WEIGHT, .m_enabled = true},
+    {.m_kind = RankerKind::FUZZY_NAME, .m_weight = FUZZY_NAME_WEIGHT, .m_enabled = true},
     {.m_kind = RankerKind::SEMANTIC, .m_weight = SEMANTIC_WEIGHT, .m_enabled = true},
-    {.m_kind = RankerKind::FUZZY_DESC, .m_weight = FUZZY_WEIGHT, .m_enabled = true},
+    {.m_kind = RankerKind::FUZZY_DESC, .m_weight = FUZZY_DESC_WEIGHT, .m_enabled = true},
     {.m_kind = RankerKind::KEYWORD, .m_weight = KEYWORD_WEIGHT, .m_enabled = true},
 };
 

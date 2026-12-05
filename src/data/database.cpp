@@ -2,6 +2,7 @@
 #include "src/configs.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <malloc.h>
@@ -56,9 +57,9 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
 
     struct Candidate
     {
-        double m_rrf_score{0.0};                              // Sum of weight / (k + rank)
+        double m_weighted_sum{0.0};                           // Sum of weight * score^FUSION_POWER
         std::vector<std::optional<double>> m_raw_scores{};    // Indexed parallel to m_rankers
-        std::vector<std::optional<double>> m_contributions{}; // Unnormalized RRF term per ranker
+        std::vector<std::optional<double>> m_contributions{}; // Unnormalized weight * score^FUSION_POWER per ranker
         double m_score{0.0}; // Normalized fused score, filled in once every ranker has run
     };
 
@@ -72,17 +73,9 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
         if (!weighted_ranker.active()) { continue; }
         active_weight += weighted_ranker.m_weight;
 
-        auto matches = weighted_ranker.m_ranker->get_best(query, candidate_pool_size);
-        // Rankers return best first, but don't rely on it since ranks are all that matter here
-        std::stable_sort(
-            matches.begin(), matches.end(), [](const auto& a, const auto& b) { return a.m_score > b.m_score; });
-
-        size_t rank = 0;
-        for (size_t i = 0; i < matches.size(); ++i)
+        const auto matches = weighted_ranker.m_ranker->get_best(query, candidate_pool_size);
+        for (const auto& match : matches)
         {
-            const auto& match = matches[i];
-            // Tied scores share the rank of the first of them (1, 2, 2, 4, ...)
-            if (i == 0 || match.m_score != matches[i - 1].m_score) { rank = i + 1; }
             if (match.m_id >= m_files.size()) { continue; } // Rankers are indexed from m_files, so never expected
 
             auto& candidate = candidates[match.m_id];
@@ -92,8 +85,9 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
                 candidate.m_contributions.resize(m_rankers.size());
             }
 
-            const double term = weighted_ranker.m_weight / (configs::RRF_K + static_cast<double>(rank));
-            candidate.m_rrf_score += term;
+            const double score = std::clamp(static_cast<double>(match.m_score), 0.0, 1.0);
+            const double term = weighted_ranker.m_weight * std::pow(score, configs::FUSION_POWER);
+            candidate.m_weighted_sum += term;
             candidate.m_raw_scores[r] = static_cast<double>(match.m_score);
             candidate.m_contributions[r] = term;
         }
@@ -101,14 +95,15 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
 
     if (active_weight <= 0.0) { return {}; }
 
-    // Scale to [0, 1]: 1 means every active ranker put this result first
-    const double max_rrf_score = active_weight / (configs::RRF_K + 1.0);
+    // Scale to [0, 1]: 1 means every active ranker gave this result a perfect score. Dividing by all active weight
+    // (not just the rankers that returned the result) means results several rankers agree on rise.
+    const double max_score = active_weight;
 
     std::vector<std::pair<size_t, const Candidate*>> ranked;
     ranked.reserve(candidates.size());
     for (auto& [id, candidate] : candidates)
     {
-        candidate.m_score = candidate.m_rrf_score / max_rrf_score;
+        candidate.m_score = candidate.m_weighted_sum / max_score;
         if (candidate.m_score > 0.0) { ranked.emplace_back(id, &candidate); }
     }
 
@@ -136,7 +131,7 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
                 .m_weight = wr.m_weight,
                 .m_enabled = wr.active(),
                 .m_raw_score = candidate->m_raw_scores[r],
-                .m_contribution = contribution ? *contribution / max_rrf_score : 0.0,
+                .m_contribution = contribution ? *contribution / max_score : 0.0,
             });
         }
 
