@@ -43,9 +43,9 @@ public:
     // subsequence_score, falling back to typo_score
     double name_score(const Target& target) const;
 
-    // Score of the query as a word against one word: 1.0 exact, less for a prefix, scaled for a typo (query words
-    // of 5+ letters only), else 0
-    double word_score(std::string_view word) const;
+    // Score of the query as a word against one word: 1.0 exact, less for a prefix (query words longer than
+    // configs::SHORT_QUERY_LENGTH only), scaled for a typo (query words of 5+ letters, if allow_typo), else 0
+    double word_score(std::string_view word, bool allow_typo = true) const;
 
 private:
     double typo_similarity(std::string_view text) const;

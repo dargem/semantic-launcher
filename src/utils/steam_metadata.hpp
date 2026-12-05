@@ -20,8 +20,8 @@ class SteamMetadata
 {
 public:
     // If file launches a Steam game (steam://rungameid/<appid>), replaces its description with
-    // "<snippet> Tags: <tags>". Falls back to the existing description when there is no snippet, and leaves
-    // the file alone when Steam has nothing for the game.
+    // "<snippet> Tags: <tags>" and adds the top tags to its keywords. Falls back to the existing description when
+    // there is no snippet, and leaves the file alone when Steam has nothing for the game.
     void enrich(File& file);
 
 private:

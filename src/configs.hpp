@@ -76,6 +76,7 @@ enum class RankerKind
     FUZZY_NAME,
     SEMANTIC,
     FUZZY_DESC,
+    KEYWORD,
 };
 
 enum class AggregatorKind
@@ -89,7 +90,7 @@ enum class AggregatorKind
 struct RankerSetting
 {
     RankerKind m_kind;
-    double m_weight; // CombSUM weight, used while the ranker is enabled
+    double m_weight; // Reciprocal rank fusion weight, used while the ranker is enabled
     bool m_enabled;
 };
 
@@ -99,15 +100,21 @@ struct AggregatorSetting
     bool m_enabled; // Aggregators additionally self-check check_applicable()
 };
 
-// CombSUM weights for rankers
+// Reciprocal rank fusion: a ranker adds weight / (RRF_K + rank) for each result it returns (rank starts at 1).
+// Larger k flattens the gap between top and lower ranks, favouring results that several rankers agree on.
+inline constexpr double RRF_K = 60.0;
+
+// Reciprocal rank fusion weights for rankers
 inline constexpr double FUZZY_WEIGHT = 0.6;
 inline constexpr double SEMANTIC_WEIGHT = 0.8;
+inline constexpr double KEYWORD_WEIGHT = 0.6;
 
 // Order here is the order rankers appear in the settings panel and score breakdown
 inline const std::vector<RankerSetting> DEFAULT_RANKERS = {
     {.m_kind = RankerKind::FUZZY_NAME, .m_weight = FUZZY_WEIGHT, .m_enabled = true},
     {.m_kind = RankerKind::SEMANTIC, .m_weight = SEMANTIC_WEIGHT, .m_enabled = true},
     {.m_kind = RankerKind::FUZZY_DESC, .m_weight = FUZZY_WEIGHT, .m_enabled = true},
+    {.m_kind = RankerKind::KEYWORD, .m_weight = KEYWORD_WEIGHT, .m_enabled = true},
 };
 
 // Order matters: later aggregators can overwrite entries found by earlier ones (e.g. .desktop files win)
@@ -180,8 +187,8 @@ inline constexpr double SEMANTIC_SIMILARITY_CEILING = 0.85;
 // than at word starts or in runs (e.g. "fire" in "LibreOffice Impress")
 inline constexpr double MIN_NAME_MATCH_SCORE = 0.5;
 
-// Filler words the description ranker ignores in queries. Rarer words are weighted up automatically, but with
-// only a few hundred descriptions that can't tell filler words apart reliably.
+// Filler words the description and keyword rankers ignore in queries. Rarer words are weighted up automatically, but
+// with only a few hundred descriptions that can't tell filler words apart reliably.
 inline constexpr std::array<std::string_view, 24> DESCRIPTION_STOP_WORDS = {
     "and", "are",  "for",  "from", "has",  "have", "into", "its",  "not", "of",   "off", "one",
     "our", "than", "that", "the",  "this", "with", "you",  "your", "was", "will", "can", "all"};
@@ -193,7 +200,7 @@ inline constexpr double TYPO_SIMILARITY_CUTOFF = 0.75;
 inline constexpr double TYPO_SCORE_SCALE = 0.7;
 
 // Most store tags appended to a Steam game's description (most voted first, skipping tags whose words the
-// description already has)
+// description already has), and added to its keywords
 inline constexpr size_t STEAM_MAX_TAGS = 8;
 
 } // namespace configs

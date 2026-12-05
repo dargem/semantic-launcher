@@ -488,6 +488,10 @@ void SteamMetadata::enrich(File& file)
     const AppInfo parent = info.m_parent ? app_info(*info.m_parent) : AppInfo{};
     if (info.m_tags.empty()) { info.m_tags = parent.m_tags; }
 
+    // Store tags are keywords in all but name
+    const auto keyword_count = static_cast<std::ptrdiff_t>(std::min(info.m_tags.size(), configs::STEAM_MAX_TAGS));
+    file.m_keywords.insert(file.m_keywords.end(), info.m_tags.begin(), info.m_tags.begin() + keyword_count);
+
     std::string description = snippet(*appid);
     if (description.empty() && info.m_parent) { description = snippet(*info.m_parent); }
     if (description.empty()) { description = file.m_description; }

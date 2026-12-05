@@ -60,6 +60,8 @@ qt_add_executable(semantic-launcher
     src/ranker/fuzzy_ranker.cpp
     src/ranker/semantic_ranker.cpp
     src/ranker/fuzzy_desc_ranker.cpp
+    src/ranker/keyword_ranker.cpp
+    src/ranker/word_ranker.cpp
     src/ranker/fuzzy_match.cpp
 )
 

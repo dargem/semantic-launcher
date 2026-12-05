@@ -2,6 +2,7 @@
 #include "src/configs.hpp"
 #include "src/ranker/fuzzy_desc_ranker.hpp"
 #include "src/ranker/fuzzy_ranker.hpp"
+#include "src/ranker/keyword_ranker.hpp"
 #include "src/ranker/semantic_ranker.hpp"
 #include <QProcess>
 #include <QString>
@@ -23,6 +24,7 @@ std::unique_ptr<IRanker> make_ranker(configs::RankerKind kind)
     {
     case configs::RankerKind::FUZZY_NAME: return std::make_unique<FuzzyRanker>();
     case configs::RankerKind::FUZZY_DESC: return std::make_unique<FuzzyDescRanker>();
+    case configs::RankerKind::KEYWORD: return std::make_unique<KeywordRanker>();
     case configs::RankerKind::SEMANTIC:
         return std::make_unique<SemanticRanker>(Embedder(configs::resolve_model_path()));
     }

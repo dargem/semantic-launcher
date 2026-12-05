@@ -15,8 +15,9 @@ struct File
 {
     std::string m_name{};
     std::filesystem::path m_executable{};
-    std::vector<std::string> m_args{}; // Arguments for the executable, already split (no shell quoting)
-    std::string m_description{};       // Short description of the file
+    std::vector<std::string> m_args{};     // Arguments for the executable, already split (no shell quoting)
+    std::string m_description{};           // Short description of the file
+    std::vector<std::string> m_keywords{}; // Search terms beyond name and description (.desktop Keywords=, ...)
     LaunchType m_launch_type{LaunchType::TERMINAL};
     std::optional<std::filesystem::path> m_icon{};
 };

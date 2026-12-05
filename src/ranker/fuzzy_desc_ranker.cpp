@@ -4,70 +4,9 @@
 #include "src/ranker/fuzzy_match.hpp"
 #include "src/utils/text_utils.hpp"
 #include <algorithm>
-#include <cmath>
-#include <utility>
 
-void FuzzyDescRanker::build_index(const std::vector<File>& files)
-{
-    m_words.clear();
-    m_words.reserve(files.size());
-    m_described_count = 0;
-    for (const auto& file : files)
-    {
-        m_words.push_back(fuzzy_match::split_words(text_utils::to_lower(file.m_description)));
-        if (!m_words.back().empty()) { ++m_described_count; }
-    }
-}
+std::vector<std::string> FuzzyDescRanker::words_of(const File& file) const
+{ return fuzzy_match::split_words(text_utils::to_lower(file.m_description)); }
 
-std::vector<Match> FuzzyDescRanker::get_best(std::string_view query, size_t n) const
-{
-    if (query.empty() || n == 0 || m_described_count == 0) { return {}; }
-
-    // Very short query words and filler words match too much description text to mean anything
-    std::vector<fuzzy_match::QueryMatcher> matchers;
-    for (auto& word : fuzzy_match::split_words(text_utils::to_lower(query)))
-    {
-        if (word.size() <= configs::SHORT_QUERY_LENGTH) { continue; }
-        if (std::ranges::contains(configs::DESCRIPTION_STOP_WORDS, std::string_view(word))) { continue; }
-        matchers.emplace_back(std::move(word));
-    }
-    if (matchers.empty()) { return {}; }
-
-    const size_t file_count = m_words.size();
-    std::vector<double> scores(file_count, 0.0);
-    std::vector<double> word_matches(file_count);
-    const double described = static_cast<double>(m_described_count);
-
-    for (const auto& matcher : matchers)
-    {
-        // Best match of this query word in each description, and how many descriptions it matches at all
-        size_t matching_files = 0;
-        for (size_t i = 0; i < file_count; ++i)
-        {
-            double best = 0.0;
-            for (const auto& word : m_words[i]) { best = std::max(best, matcher.word_score(word)); }
-            word_matches[i] = best;
-            if (best > 0.0) { ++matching_files; }
-        }
-        if (matching_files == 0) { continue; }
-
-        // Inverse document frequency scaled to [0, 1]: 1 for a word only one description has, 0 for one they
-        // all have
-        const double rarity =
-            described > 1.0 ? std::log(described / static_cast<double>(matching_files)) / std::log(described) : 1.0;
-        // Noisy-OR: one strong word is enough for a strong score, each further matching word raises it with
-        // diminishing returns, unmatched words cost nothing, and the result stays in [0, 1]
-        for (size_t i = 0; i < file_count; ++i)
-        {
-            scores[i] = 1.0 - (1.0 - scores[i]) * (1.0 - rarity * word_matches[i]);
-        }
-    }
-
-    std::vector<Match> scored;
-    for (size_t i = 0; i < file_count; ++i)
-    {
-        if (scores[i] > 0.0) { scored.push_back({.m_id = i, .m_score = static_cast<float>(scores[i])}); }
-    }
-
-    return top_n(std::move(scored), n);
-}
+bool FuzzyDescRanker::use_query_word(std::string_view word) const
+{ return word.size() > configs::SHORT_QUERY_LENGTH && !std::ranges::contains(configs::DESCRIPTION_STOP_WORDS, word); }

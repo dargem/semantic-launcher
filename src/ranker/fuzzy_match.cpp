@@ -151,14 +151,16 @@ double QueryMatcher::name_score(const Target& target) const
     return score > 0.0 ? score : typo_score(target);
 }
 
-double QueryMatcher::word_score(std::string_view word) const
+double QueryMatcher::word_score(std::string_view word, bool allow_typo) const
 {
     if (word == m_query) { return 1.0; }
+    // A one or two letter prefix starts too many words to mean anything
+    if (m_query.size() <= configs::SHORT_QUERY_LENGTH) { return 0.0; }
     if (word.starts_with(m_query))
     {
         return 0.5 + 0.4 * static_cast<double>(m_query.size()) / static_cast<double>(word.size());
     }
-    if (m_query.size() < MIN_WORD_TYPO_LENGTH) { return 0.0; }
+    if (!allow_typo || m_query.size() < MIN_WORD_TYPO_LENGTH) { return 0.0; }
 
     const double similarity = typo_similarity(word);
     return similarity >= configs::TYPO_SIMILARITY_CUTOFF ? similarity * configs::TYPO_SCORE_SCALE : 0.0;

@@ -273,6 +273,13 @@ std::optional<File> DesktopUtils::load_entry(const QFileInfo& desktop_file, bool
 
     const LaunchType launch_type = get_bool(entry, "Terminal") ? LaunchType::TERMINAL : LaunchType::DIRECT;
 
+    // GenericName ("Web Browser") says what kind of app it is, which is what a keyword search is after
+    std::vector<std::string> keywords = get_list(entry, "Keywords");
+    if (std::string generic_name = get_string(entry, "GenericName"); !generic_name.empty())
+    {
+        keywords.insert(keywords.begin(), std::move(generic_name));
+    }
+
     std::optional<std::filesystem::path> icon_path;
     if (!icon.empty()) { icon_path = std::filesystem::path(icon); }
 
@@ -280,6 +287,7 @@ std::optional<File> DesktopUtils::load_entry(const QFileInfo& desktop_file, bool
                 .m_executable = exec_path,
                 .m_args = std::move(args),
                 .m_description = comment,
+                .m_keywords = std::move(keywords),
                 .m_launch_type = launch_type,
                 .m_icon = icon_path};
 }
