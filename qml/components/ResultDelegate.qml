@@ -1,7 +1,9 @@
 import QtQuick
 import SemanticLauncher
 
-// One search result row. Hovering the info sign expands it to show ResultDetails.
+// One search result row. Hovering the info sign expands it to show ResultDetails; it stays
+// expanded until the cursor leaves the row, so the details can be read and the list scrolled
+// to them without the info sign sliding out from under the cursor.
 Rectangle {
     id: row
 
@@ -17,7 +19,7 @@ Rectangle {
     required property var breakdown
 
     property bool current: false
-    readonly property bool expanded: infoArea.containsMouse
+    property bool expanded: false
     signal activated()
 
     readonly property real targetHeight: header.height + (expanded ? details.implicitHeight + 12 : 0)
@@ -39,6 +41,12 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: row.activated()
+    }
+
+    // Passive, so it sees the cursor over child MouseAreas (the info sign) too
+    HoverHandler {
+        id: rowHover
+        onHoveredChanged: if (!hovered) row.expanded = false
     }
 
     Item {
@@ -117,6 +125,7 @@ Rectangle {
                     id: infoArea
                     anchors.fill: parent
                     hoverEnabled: true
+                    onContainsMouseChanged: if (containsMouse) row.expanded = true
                     // Swallow clicks so the info sign doesn't launch the app
                     acceptedButtons: Qt.AllButtons
                 }

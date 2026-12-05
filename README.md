@@ -160,6 +160,27 @@ All settings are compile-time constants in `src/configs.hpp`. Rebuild after chan
 
 This runs labelled queries (default: `eval/queries.tsv`) through the search, without the UI or launch history. It prints nDCG@7, top-1 accuracy and MRR for each query type, first with the default sources and then with every available source turned on. `eval/sample.csv` contains the format and more information. `eval/queries.tsv` is not provided since it is labelled for applications on my own machine, the sample can be used as a starting point. Run it before / after changing weights / rankers for testing.
 
+## How ranking works
+
+Each query is sent to several independent rankers. Each one returns its best candidates with a score from 0 to 1. The names below are the ones shown in the settings panel and the score breakdown.
+
+| Ranker                  | Looks at                                                  | Default weight |
+| ----------------------- | --------------------------------------------------------- | -------------- |
+| **Fuzzy (name)**        | The app's name, and its executable's name                 | 1.0            |
+| **Semantic**            | The meaning of the app's description                      | 0.7            |
+| **Fuzzy (description)** | Words in the app's description                            | 0.1            |
+| **Keywords**            | `.desktop` `Keywords=` / `GenericName=`, Steam store tags | 1.5            |
+| **Launch history**      | What you launched for this query before                   | 2.0            |
+
+- **Fuzzy (name)**: Matches the query's letters in order and rewards letters at word starts and runs of consecutive letters, so `vsc` and `visual` both find Visual Studio Code. It also tries the name with punctuation removed. If nothing matches in order, it falls back to an edit-distance score, which catches typos like `konsle`. The executable's name (`code`) is matched too, at a slightly lower score, but only when no other app has the same executable.
+- **Semantic**: Embeds every app's description once with the local GGUF model and stores the vectors in a `usearch` index. The query is embedded the same way, and apps are ranked by cosine similarity. The similarity is rescaled so `SEMANTIC_SIMILARITY_FLOOR` maps to 0 and `SEMANTIC_SIMILARITY_CEILING` maps to 1, which keeps its scores comparable with the other rankers. Anything at or below the floor is dropped. It skips queries of two letters or fewer, where meaning is unreliable, and apps with no description. Embeddings are cached by description, so re-indexing only embeds new ones.
+- **Keywords** and **Fuzzy (description)**: Both match query words against words in the app, either exactly, by prefix or (for descriptions only) with a small typo. Each query word is weighted by how rare it is across all apps, so `editor` counts for less than `hexadecimal`. The word scores are then combined so that matching more words scores higher. The description ranker ignores short and filler words. The keyword ranker ignores only filler words, matches short words exactly, and scales its score by the share of query words that matched. The description ranker has a low weight because the semantic and keyword rankers mostly cover what it finds.
+- **Launch history**: Suggests the apps you launched for this query before, or for a query that starts the same way (typing `fi` after launching Firefox from `fire`). The score grows with the number of times you picked the app and with how much of the earlier query you have typed. This ranker also provides the usage boost described below.
+
+**Fusion**: Each ranker adds `weight × score²` (`FUSION_POWER` = 2) for each candidate it returns, and the total is divided by the sum of the active weights. Squaring the score lets one confident ranker beat several unsure ones, and results that several rankers return add up. Rankers you turn off in the settings panel, or with a weight of 0, are left out.
+
+**Usage boost**: The fused score is then multiplied by `(1 + PRIOR_BOOST × prior) / (1 + PRIOR_BOOST)`, where the prior is between 0 and 1. The prior comes from how often you launch an app, with counts fading over time, and for Steam games from playtime and how recently you played. It only reorders results that already matched, so a favourite app moves ahead of an equally good match without beating a clearly better one.
+
 ## Caveats
 
 The launcher works on any machine that meets the prerequisites, but it was built for Arch so the only package manager based aggregator is Pacman. PRs adding other package managers are welcome.
