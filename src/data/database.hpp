@@ -39,6 +39,7 @@ public:
     const std::vector<WeightedRanker>& rankers() const { return m_rankers; }
     const std::vector<ToggleableAggregator>& aggregators() const { return m_aggregators; }
     size_t file_count() const { return m_files.size(); }
+    const std::vector<File>& files() const { return m_files; }
 
     // Takes effect on the next get_best, no reindexing needed
     void set_ranker_enabled(size_t index, bool enabled);

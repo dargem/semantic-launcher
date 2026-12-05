@@ -1,0 +1,16 @@
+# Labelled queries for `semantic-launcher --test`. One query per line, tab separated:
+#   <query type> <TAB> <query> <TAB> <app name> <TAB> <grade> [<TAB> <app name> <TAB> <grade> ...]
+# Grades: 3 = the app the query is after, 2 = also a good answer, 1 = acceptable. App names must match the
+# launcher's item names exactly; labels for apps that aren't installed are ignored.
+# Query types are shown in the order they first appear.
+prefix	ste	Steam	3
+prefix	steam	Steam	3
+prefix	discor	Discord	3
+short	bl	Blender	3	Bloons TD 6	3
+short	vl	VLC media player	3
+abbrev	pvc	PulseAudio Volume Control	3
+abbrev	dua	Disk Usage Analyzer	3
+typo	konsle	Konsole	3
+typo	dolphn	Dolphin	3
+intent	screen recorder	Spectacle	3
+intent	voice chat	Discord	3

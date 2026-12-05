@@ -10,6 +10,9 @@
 #include <QWindow>
 #include <QtCore/qglobal.h>
 
+#include <filesystem>
+#include <string_view>
+
 #include <csignal>
 #include <iostream>
 #include <optional>
@@ -18,6 +21,7 @@
 
 #include "src/daemon/ipc.hpp"
 #include "src/engine/search_engine.hpp"
+#include "src/eval/evaluate.hpp"
 
 static int sig_fd[2];
 
@@ -64,11 +68,58 @@ static void print_usage(const char* prog)
               << "      --hide       Hide launcher UI on running daemon\n"
               << "  -s, --status     Check if daemon is running\n"
               << "  -q, --quit       Stop running daemon\n"
-              << "  -h, --help       Display this help message\n";
+              << "  -h, --help       Display this help message\n\n"
+              << "      --test [FILE] [--all-sources]\n"
+              << "                   Score search results against labelled queries (default eval/queries.tsv) and\n"
+              << "                   print accuracy per query type. --all-sources also enables every aggregator.\n";
+}
+
+// Default labelled queries for --test: eval/queries.tsv in the working directory, else next to the build dir
+static std::filesystem::path default_queries_path()
+{
+    const std::filesystem::path relative = std::filesystem::path("eval") / "queries.tsv";
+    if (std::filesystem::exists(relative)) return relative;
+    const std::filesystem::path beside_binary =
+        std::filesystem::path(QCoreApplication::applicationDirPath().toStdString()) / ".." / relative;
+    if (std::filesystem::exists(beside_binary)) return beside_binary.lexically_normal();
+    return relative;
+}
+
+// --test [FILE] [--all-sources]: runs offline, without the UI or the daemon socket
+static int run_test_mode(int argc, char* argv[])
+{
+    std::optional<std::filesystem::path> queries_path;
+    bool all_sources = false;
+    for (int i = 2; i < argc; ++i)
+    {
+        const std::string_view arg = argv[i];
+        if (arg == "--all-sources") all_sources = true;
+        else if (!arg.starts_with('-') && !queries_path) queries_path = arg;
+        else
+        {
+            std::cerr << "Unknown argument for --test: " << arg << "\n";
+            print_usage(argv[0]);
+            return 1;
+        }
+    }
+
+    try
+    {
+        QCoreApplication app(argc, argv);
+        QCoreApplication::setApplicationName("semantic-launcher");
+        return run_evaluation(queries_path.value_or(default_queries_path()), all_sources);
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "Error: " << e.what() << '\n';
+        return 1;
+    }
 }
 
 int main(int argc, char* argv[])
 {
+    if (argc > 1 && std::string_view(argv[1]) == "--test") return run_test_mode(argc, argv);
+
     std::optional<ipc::Command> command;
 
     for (int i = 1; i < argc; ++i)

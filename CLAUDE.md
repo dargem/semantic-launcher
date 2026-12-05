@@ -21,15 +21,18 @@ find src -type f \( -name "*.cpp" -o -name "*.hpp" \) -exec clang-format -i {} +
 # Run
 ./build/semantic-launcher            # foreground (or toggles a running daemon)
 ./build/semantic-launcher --daemon   # index once, UI hidden; control with --toggle/--show/--hide/--status/--quit
+
+# Search quality check: runs eval/queries.tsv through Database::get_best, prints nDCG@7 / top-1 / MRR per query type
+./build/semantic-launcher --test [FILE] [--all-sources]
 ```
 
-There is no test suite. CMake requires `mandb` and `whatis` on the system, and a GGUF embedding model at `models/model.gguf` (copied into the build dir at configure time; can be overridden with `SEMANTIC_LAUNCHER_MODEL_PATH`).
+There is no unit test suite; `--test` (`src/eval/evaluate.*`) is an offline search-quality check against labelled queries in `eval/queries.tsv` (tab separated: type, query, then app name / grade pairs; 3 = wanted). Its labels match this machine's installed apps, and labels for missing apps are ignored. Run it before and after changing a ranker, weights or fusion. CMake requires `mandb` and `whatis` on the system, and a GGUF embedding model at `models/model.gguf` (copied into the build dir at configure time; can be overridden with `SEMANTIC_LAUNCHER_MODEL_PATH`).
 
 ## Architecture
 
 Includes are written relative to the repo root (`#include "src/data/database.hpp"`).
 
-**Startup flow** (`src/main.cpp`): parses CLI args into `ipc::Command`. Any non-daemon command is a client: it sends the command over a `QLocalSocket` (`src/daemon/ipc.*`) to a running daemon and exits. Otherwise it first claims the socket with `ipc::Server::listen()` (before any slow work, so commands sent during startup queue up for this instance instead of spawning another), then constructs `SearchEngine` (loads the embedding model, then indexes on a worker thread; `busy` until done), loads `qml/Main.qml`, configures the LayerShellQt overlay, sets the server's command handler, and routes `SIGUSR1` (toggle) / `SIGINT` / `SIGTERM` through a socketpair into the Qt event loop.
+**Startup flow** (`src/main.cpp`): `--test` is handled first and runs offline (no UI, no socket). Otherwise it parses CLI args into `ipc::Command`. Any non-daemon command is a client: it sends the command over a `QLocalSocket` (`src/daemon/ipc.*`) to a running daemon and exits. Otherwise it first claims the socket with `ipc::Server::listen()` (before any slow work, so commands sent during startup queue up for this instance instead of spawning another), then constructs `SearchEngine` (builds the `Database` from `src/engine/defaults.*`, shared with `--test`; loads the embedding model, then indexes on a worker thread; `busy` until done), loads `qml/Main.qml`, configures the LayerShellQt overlay, sets the server's command handler, and routes `SIGUSR1` (toggle) / `SIGINT` / `SIGTERM` through a socketpair into the Qt event loop.
 
 **Data pipeline**:
 1. **Aggregators** (`src/data/sources/`, implement `IAggregate`) discover launchable items into a shared `std::vector<File>`; a file's index is its ID until the next re-aggregation. Dedup is via a `membership` map keyed on name and on `executable filename + '\0' + args` (so e.g. multiple Steam games sharing one executable stay distinct). Startup on/off state and order come from `configs::DEFAULT_AGGREGATORS` (Pacman and $PATH off by default; order matters since `.desktop` entries overwrite earlier matches); each also self-checks `check_applicable()`. `Database::reaggregate()` wipes files and re-runs the enabled aggregators, then rebuilds every ranker's index (disabled ones included). `SemanticRanker` caches embeddings by description, so rebuilds only embed new ones. The `.desktop` aggregator fills in Steam games' (`steam://rungameid/<appid>`) descriptions from Steam's local caches via `src/utils/steam_metadata.*`: store snippet from `userdata/*/config/librarycache/<appid>.json` plus deduplicated store tags from binary `appcache/appinfo.vdf` (names from `localconfig.vdf`); demos borrow their parent game's.

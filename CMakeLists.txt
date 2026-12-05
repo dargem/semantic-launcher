@@ -47,6 +47,8 @@ qt_policy(SET QTP0004 NEW)
 qt_add_executable(semantic-launcher
     src/main.cpp
     src/engine/search_engine.cpp
+    src/engine/defaults.cpp
+    src/eval/evaluate.cpp
     src/data/database.cpp
     src/data/sources/application.cpp
     src/data/sources/pacman.cpp
