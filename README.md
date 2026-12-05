@@ -1,92 +1,120 @@
 # Semantic Launcher
 
-A modern Wayland-native application launcher for Linux (primarily Arch Linux) that combines traditional fuzzy matching with semantic vector search to find and launch applications based on meaning and intent.
+A Wayland-native application launcher for Linux (primarily Arch Linux). It combines fuzzy name matching, keyword and description matching, and semantic vector search, so you can find an app by its name, a typo of its name, or what it does. It also learns from what you launch.
 
 ## Features
 
-- **Semantic Search**: Powered by a local LLM embedding model (via `llama.cpp`) and a high-performance vector database (`usearch`). Search by intent or description—for example, typing _"web browser"_ will find Firefox or Chrome, and _"text editor"_ will find Micro.
-- **Fuzzy Matching**: Integrated with `rapidfuzz` for instantaneous, traditional fuzzy matching when you know the exact name of the application.
-- **Wayland Native**: Built with Qt6 and `LayerShellQt` to run as a lightweight, high-performance Wayland overlay window.
-- **Multi-Source Aggregation**:
-  - **Desktop Entries**: Parses standard system and user `.desktop` files.
-  - **AppImages**: Scans your home directory for `.appimage` files and indexes them.
-  - **Pacman**: Discovers explicitly installed packages if using the Pacman package manager.
-- **TUI Application Launching**: Supports launching TUI applications through a new terminal.
+- **Semantic search**: A local GGUF embedding model (via `llama.cpp`) and a vector index (`usearch`) match queries by meaning. For example, _"web browser"_ finds Firefox or Chrome, and _"screen recorder"_ finds Spectacle.
+- **Fuzzy name matching**: Matches letters in order and rewards word starts and runs, so `vsc` finds Visual Studio Code. Typos (`konsle` → Konsole) are caught by an edit-distance fallback (`rapidfuzz`). Executable names also match, so `code` finds Visual Studio Code.
+- **Keyword and description matching**: Matches query words against `.desktop` `Keywords=` / `GenericName=`, Steam store tags and app descriptions. Rare words count for more than common ones.
+- **Learns from your launches**: The app you picked for a query, or for a query that starts the same way, is ranked higher next time. Apps you launch often get a small boost when they already match. Launch counts fade over time.
+- **Score fusion**: Each ranker's scores are combined with a weighted power sum, so a result several rankers agree on rises, and one confident match can beat several weak ones.
+- **Sources**:
+  - **Desktop entries**: Standard system and user `.desktop` files.
+  - **AppImages**: AppImages in `~`, `~/Applications`, `~/AppImages` and `~/.local/bin`. Names and icons are read from each AppImage's embedded `.desktop` entry.
+  - **Steam games**: Installed games get descriptions from Steam's local caches (store snippet and top store tags). Playtime and last-played date boost the games you play most.
+  - **Pacman** _(off by default)_: Executables from explicitly installed packages, with their package descriptions.
+  - **$PATH** _(off by default)_: Every command on your `$PATH`, described by its man page summary (`whatis`).
+  - Duplicates are merged: aliases of the same program (e.g. `rvim` → `vim`) become one entry, and a `.desktop` entry replaces the bare command it launches (`vlc` → VLC media player).
+- **Settings panel**: Turn rankers and sources on or off at runtime from the settings wheel. Changing a source re-indexes in the background.
+- **Score breakdown**: Hover the info icon on a result to see what it launches and how much each ranker added to its score.
+- **Terminal apps**: TUI and command-line apps open in the first available terminal emulator.
+- **Daemon mode**: Indexes once on startup and then opens instantly from a keybinding.
 
 ## Prerequisites
 
-To build and run Semantic Launcher, you need:
-
-- **Linux OS** (Wayland compositor with Layer Shell support, e.g., Hyprland, Sway)
-- **Qt6** (Quick, Core, Gui)
+- **Linux** with a Wayland compositor that supports Layer Shell (e.g. Hyprland, Sway, KDE Plasma)
+- **Qt6** (6.5 or newer: Quick, Network)
 - **LayerShellQt**
-- **CMake** (version 3.21 or higher)
-- **A GGUF Embedding Model**: You must place a GGUF-formatted embedding model (e.g., `nomic-embed-text` or `bge-micro`) named `model.gguf` inside the `models/` directory.
+- **CMake** 3.28 or newer, and a C++23 compiler
+- **man-db** (`mandb` and `whatis`, required at configure time)
+- **Git** (CMake downloads `llama.cpp`, `usearch` and `rapidfuzz` during configuration)
+- **A GGUF embedding model** (see below)
+
+On Arch Linux:
+
+```bash
+sudo pacman -S --needed base-devel git cmake ninja qt6-base qt6-declarative layer-shell-qt man-db
+```
 
 ## Getting Started
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/dargem/semantic-launcher.git
 cd semantic-launcher
 ```
 
-### 2. Download and set Embedding Model
+### 2. Download an embedding model
 
-Download a GGUF embedding model and place it in the `models/` directory:
+Place a GGUF embedding model at `models/model.gguf`:
 
 ```bash
 mkdir -p models
-# Example, this is a small, fast embedding model
+# Example: a small, fast embedding model, this was the modelled used when tuning configs so it is suggested
 wget -O models/model.gguf https://huggingface.co/second-state/BGE-Micro-v2-GGUF/resolve/main/bge-micro-v2-Q8_0.gguf
 ```
 
-### 3. Build the Project
+At startup the model is looked up in `$SEMANTIC_LAUNCHER_MODEL_PATH` (a file path), then in `models/` next to the working directory or the binary, then in `~/.local/share/semantic-launcher/models`, `/usr/local/share/semantic-launcher/models` and `/usr/share/semantic-launcher/models`.
+
+If you use a different model, you may need to recalibrate `SEMANTIC_SIMILARITY_FLOOR` and `SEMANTIC_SIMILARITY_CEILING` in `src/configs.hpp` (see [Configuration](#configuration)).
+
+### 3. Build
 
 ```bash
-mkdir build
-cd build
-cmake ..
-make -j$(nproc)
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target semantic-launcher
 ```
 
-## Configuration
+The model is copied into the build directory at configure time, so `./build/semantic-launcher` works straight away.
 
-You can customize the launcher's behavior by editing `src/configs.hpp`. Key configuration options include:
+### 4. Install (optional)
 
-- `MODEL_NAME`: The filename of your GGUF model inside the `models/` directory.
-- `SEMANTIC_ACCEPTED_K` & `SEMANTIC_ACCEPTED_SCORE`: Control how many semantic results are returned and their minimum similarity threshold.
-- `FUZZY_ACCEPTED_K` & `FUZZY_ACCEPTED_SCORE`: Control how many fuzzy results are returned and their minimum score threshold.
-- `TERMINALS`: A prioritized list of terminal emulators to check for on startup when launching terminal-based applications.
+```bash
+sudo cmake --install build
+```
 
-## Running the Launcher
+This installs the binary and copies `models/` to `<prefix>/share/semantic-launcher/models`, where the launcher finds it.
 
-### Standalone Mode
+## Usage
 
-Run the compiled executable directly from the build directory or installation path:
+### Keys
+
+| Key       | Action                                    |
+| --------- | ----------------------------------------- |
+| Type      | Search (top 7 results update as you type) |
+| `↑` / `↓` | Move the selection                        |
+| `Enter`   | Launch the selected result                |
+| `Esc`     | Hide the launcher                         |
+
+Click the settings wheel to turn rankers and sources on or off, and hover a result's info icon to see its launch command and score breakdown.
+
+### Standalone mode
 
 ```bash
 ./build/semantic-launcher
 ```
 
-### Daemon Mode & Hyprland Integration
+If a daemon is already running, this toggles it instead of starting a second instance.
 
-Running as a background daemon indexes all applications and models on startup once. Subsequent toggle commands will open and close the launcher instantly without startup or model-loading latency.
+### Daemon mode
 
-#### 1. CLI Commands
+The daemon loads the model and indexes everything once on startup. After that, toggling the launcher is instant.
 
-- `semantic-launcher --daemon` (or `-d`): Starts the daemon in the background with the UI hidden.
-- `semantic-launcher --toggle` (or `-t`): Toggles UI visibility on the running daemon. (Running `semantic-launcher` with no flags will also toggle the running daemon).
-- `semantic-launcher --show`: Shows the launcher UI.
-- `semantic-launcher --hide`: Hides the launcher UI.
-- `semantic-launcher --status` (or `-s`): Checks if the daemon is currently running.
-- `semantic-launcher --quit` (or `-q`): Gracefully stops the daemon.
-- `pkill -USR1 semantic-launcher`: Toggles the launcher via POSIX signal.
+- `semantic-launcher --daemon` (or `-d`): Start the daemon with the UI hidden.
+- `semantic-launcher --toggle` (or `-t`): Toggle the UI. Running `semantic-launcher` with no flags does the same when a daemon is running.
+- `semantic-launcher --show`: Show the UI.
+- `semantic-launcher --hide`: Hide the UI.
+- `semantic-launcher --status` (or `-s`): Check whether the daemon is running.
+- `semantic-launcher --quit` (or `-q`): Stop the daemon.
+- `pkill -USR1 semantic-launcher`: Toggle the UI with a signal.
 
-#### 2. Hyprland Configuration (`hyprland.lua`)
+Commands sent while the daemon is still starting up are queued and run once it is ready.
 
-Add the following to your `hyprland.lua` to launch the daemon on startup and configure the toggle keybinding:
+### Hyprland configuration (`hyprland.lua`)
+
+Add the following to your `hyprland.lua` to start the daemon with Hyprland and bind a key to toggle it:
 
 ```lua
 -- Keybinding to toggle the launcher
@@ -106,9 +134,35 @@ hl.layer_rule({
 })
 ```
 
+### Launch history
+
+Launches are saved to `$XDG_STATE_HOME/semantic-launcher/history.json` (usually `~/.local/state/semantic-launcher/history.json`). Delete the file to reset what the launcher has learned. You can also turn the history ranker off in the settings panel.
+
+## Configuration
+
+All settings are compile-time constants in `src/configs.hpp`. Rebuild after changing them. The main ones:
+
+- `MODEL_NAME`: The model's filename inside `models/`.
+- `DEFAULT_RANKERS`: Which rankers are on at startup and their fusion weights (`FUZZY_NAME_WEIGHT`, `SEMANTIC_WEIGHT`, `FUZZY_DESC_WEIGHT`, `KEYWORD_WEIGHT`, `HISTORY_WEIGHT`).
+- `DEFAULT_AGGREGATORS`: Which sources are on at startup. Order matters, because later sources overwrite entries found by earlier ones.
+- `FUSION_POWER`: How strongly one confident ranker outweighs several weak ones (1 is a plain weighted sum).
+- `PRIOR_BOOST`, `HISTORY_HALF_LIFE_DAYS`, `STEAM_PLAYTIME_HALF_PRIOR_HOURS`, `STEAM_RECENCY_HALF_LIFE_DAYS`: How much usage and Steam playtime boost results, and how fast that fades.
+- `SEMANTIC_SIMILARITY_FLOOR` / `SEMANTIC_SIMILARITY_CEILING`: The cosine similarity range mapped to semantic scores of 0 to 1. Results at or below the floor are dropped. Tuned for the example model, so recalibrate them if you change models.
+- `MIN_NAME_MATCH_SCORE`, `TYPO_SIMILARITY_CUTOFF`, `TYPO_SCORE_SCALE`: Fuzzy and typo matching thresholds.
+- `APPIMAGE_DIRS`: Folders searched for AppImages. Each one found is run with `--appimage-extract` to read its metadata, so only list folders with apps you trust.
+- `TERMINALS`: Terminal emulators to use for terminal apps, in order of preference. A terminal that isn't listed won't be used.
+
+## Measuring search quality
+
+```bash
+./build/semantic-launcher --test [FILE]
+```
+
+This runs labelled queries (default: `eval/queries.tsv`) through the search, without the UI or launch history. It prints nDCG@7, top-1 accuracy and MRR for each query type, first with the default sources and then with every available source turned on. `eval/sample.csv` contains the format and more information. `eval/queries.tsv` is not provided since it is labelled for applications on my own machine, the sample can be used as a starting point. Run it before / after changing weights / rankers for testing.
+
 ## Caveats
 
-This launcher while compatible with any machine that meets the prerequisites is not necessarily as useful in all of them. This project was built for my machine which runs Arch Linux, so it supports indexing Arch's package manager (pacman). PR's are welcome to add indexing of other package managers.
+The launcher works on any machine that meets the prerequisites, but it was built for Arch so the only package manager based aggregator is Pacman. PRs adding other package managers are welcome.
 
 ## License
 

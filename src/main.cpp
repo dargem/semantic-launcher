@@ -149,7 +149,7 @@ int main(int argc, char* argv[])
             return 0;
         }
         std::cerr << "semantic-launcher: daemon is not running.\n"
-                  << "Hint: Start it with 'systemctl --user start semantic-launcher' or '" << argv[0] << " --daemon'\n";
+                  << "Hint: Start it with '" << argv[0] << " --daemon'\n";
         return 1;
     }
 
