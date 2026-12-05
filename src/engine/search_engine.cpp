@@ -13,7 +13,11 @@
 #include <vector>
 
 SearchEngine::SearchEngine(Launcher launcher, QObject* parent)
-    : QObject(parent), m_model(), m_database(make_default_rankers(), make_default_aggregators()), m_launcher(launcher)
+    : QObject(parent),
+      m_model(),
+      m_history(std::make_shared<LaunchHistory>(LaunchHistory::default_path())),
+      m_database(make_default_rankers(m_history), make_default_aggregators()),
+      m_launcher(launcher)
 { start_reaggregation(); }
 
 SearchEngine::~SearchEngine()
@@ -193,4 +197,6 @@ Q_INVOKABLE void SearchEngine::launch(int index)
     if (result.m_file.m_executable.empty()) { return; }
 
     m_launcher.launch(result.m_file);
+    // Remembered for next time; results now on screen keep their scores until the next search
+    m_history->record(m_last_query.toStdString(), result.m_file.m_name);
 }

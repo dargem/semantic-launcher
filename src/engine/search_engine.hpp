@@ -1,11 +1,13 @@
 #pragma once
 #include "src/data/database.hpp"
+#include "src/data/launch_history.hpp"
 #include "src/data/result.hpp"
 #include "src/launcher/launcher.hpp"
 #include <QAbstractListModel>
 #include <QObject>
 #include <QThread>
 #include <QVariantList>
+#include <memory>
 
 class SearchResultModel : public QAbstractListModel
 {
@@ -81,6 +83,7 @@ private:
     void start_reaggregation();
 
     SearchResultModel m_model;
+    std::shared_ptr<LaunchHistory> m_history; // Before m_database, whose history ranker reads it
     Database m_database;
     Launcher m_launcher;
     QString m_last_query;

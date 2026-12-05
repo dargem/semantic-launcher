@@ -112,21 +112,7 @@ void Pacman::aggregate(std::vector<File>& files, std::unordered_map<std::string,
             temp.m_file.m_description = pkg_descriptions[temp.m_pkg_name];
         }
 
-        if (auto match = find_membership(membership, temp.m_file))
-        {
-            size_t id = *match;
-            File& file = files[id];
-            if (file.m_description.empty() && !temp.m_file.m_description.empty())
-            {
-                file.m_description = temp.m_file.m_description;
-            }
-            register_membership(membership, file, id);
-        }
-        else
-        {
-            temp.m_file.m_launch_type = LaunchType::TERMINAL;
-            size_t id = add_file(files, temp.m_file);
-            register_membership(membership, temp.m_file, id);
-        }
+        temp.m_file.m_launch_type = LaunchType::TERMINAL;
+        add_command(files, membership, std::move(temp.m_file));
     }
 }

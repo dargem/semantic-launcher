@@ -60,18 +60,19 @@ static void setup_signals(QObject* parent, std::function<void()> on_toggle)
 
 static void print_usage(const char* prog)
 {
-    std::cout << "Usage: " << prog << " [options]\n\n"
-              << "Options:\n"
-              << "  -d, --daemon     Run as background daemon (UI starts hidden)\n"
-              << "  -t, --toggle     Toggle launcher UI on running daemon\n"
-              << "      --show       Show launcher UI on running daemon\n"
-              << "      --hide       Hide launcher UI on running daemon\n"
-              << "  -s, --status     Check if daemon is running\n"
-              << "  -q, --quit       Stop running daemon\n"
-              << "  -h, --help       Display this help message\n\n"
-              << "      --test [FILE] [--all-sources]\n"
-              << "                   Score search results against labelled queries (default eval/queries.tsv) and\n"
-              << "                   print accuracy per query type. --all-sources also enables every aggregator.\n";
+    std::cout
+        << "Usage: " << prog << " [options]\n\n"
+        << "Options:\n"
+        << "  -d, --daemon     Run as background daemon (UI starts hidden)\n"
+        << "  -t, --toggle     Toggle launcher UI on running daemon\n"
+        << "      --show       Show launcher UI on running daemon\n"
+        << "      --hide       Hide launcher UI on running daemon\n"
+        << "  -s, --status     Check if daemon is running\n"
+        << "  -q, --quit       Stop running daemon\n"
+        << "  -h, --help       Display this help message\n\n"
+        << "      --test [FILE]\n"
+        << "                   Score search results against labelled queries (default eval/queries.tsv) and\n"
+        << "                   print accuracy per query type, with the default sources and then with all sources.\n";
 }
 
 // Default labelled queries for --test: eval/queries.tsv in the working directory, else next to the build dir
@@ -85,16 +86,14 @@ static std::filesystem::path default_queries_path()
     return relative;
 }
 
-// --test [FILE] [--all-sources]: runs offline, without the UI or the daemon socket
+// --test [FILE]: runs offline, without the UI or the daemon socket
 static int run_test_mode(int argc, char* argv[])
 {
     std::optional<std::filesystem::path> queries_path;
-    bool all_sources = false;
     for (int i = 2; i < argc; ++i)
     {
         const std::string_view arg = argv[i];
-        if (arg == "--all-sources") all_sources = true;
-        else if (!arg.starts_with('-') && !queries_path) queries_path = arg;
+        if (!arg.starts_with('-') && !queries_path) queries_path = arg;
         else
         {
             std::cerr << "Unknown argument for --test: " << arg << "\n";
@@ -107,7 +106,7 @@ static int run_test_mode(int argc, char* argv[])
     {
         QCoreApplication app(argc, argv);
         QCoreApplication::setApplicationName("semantic-launcher");
-        return run_evaluation(queries_path.value_or(default_queries_path()), all_sources);
+        return run_evaluation(queries_path.value_or(default_queries_path()));
     }
     catch (const std::exception& e)
     {

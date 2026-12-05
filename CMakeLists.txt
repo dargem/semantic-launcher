@@ -50,6 +50,7 @@ qt_add_executable(semantic-launcher
     src/engine/defaults.cpp
     src/eval/evaluate.cpp
     src/data/database.cpp
+    src/data/launch_history.cpp
     src/data/sources/application.cpp
     src/data/sources/pacman.cpp
     src/data/sources/path.cpp
@@ -60,6 +61,7 @@ qt_add_executable(semantic-launcher
     src/utils/steam_metadata.cpp
     src/daemon/ipc.cpp
     src/ranker/fuzzy_ranker.cpp
+    src/ranker/history_ranker.cpp
     src/ranker/semantic_ranker.cpp
     src/ranker/fuzzy_desc_ranker.cpp
     src/ranker/keyword_ranker.cpp

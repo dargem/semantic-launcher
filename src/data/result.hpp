@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -20,6 +21,10 @@ struct File
     std::vector<std::string> m_keywords{}; // Search terms beyond name and description (.desktop Keywords=, ...)
     LaunchType m_launch_type{LaunchType::TERMINAL};
     std::optional<std::filesystem::path> m_icon{};
+    bool m_command_line{false}; // Found as a bare command (pacman, $PATH); an app entry for it replaces it
+    // Use another program recorded (Steam's playtime), a hint of what the user likes
+    uint32_t m_playtime_minutes{0};
+    int64_t m_last_played{0}; // Unix time, 0 if unknown
 };
 
 // How a single ranker contributed to a fused result

@@ -27,6 +27,11 @@ public:
     // Human readable name, shown in the per-ranker score breakdown
     virtual std::string_view name() const = 0;
 
+    // A query-independent preference for a file in [0, 1], such as how often it's launched. While a ranker with
+    // has_prior() is active, each matched file's fused score is boosted by up to configs::PRIOR_BOOST times this.
+    virtual double prior(size_t /*id*/) const { return 0.0; }
+    virtual bool has_prior() const { return false; }
+
 protected:
     // Keeps the n best matches, sorted descending by score
     static std::vector<Match> top_n(std::vector<Match> matches, size_t n)

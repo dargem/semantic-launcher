@@ -60,7 +60,9 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
         double m_weighted_sum{0.0};                           // Sum of weight * score^FUSION_POWER
         std::vector<std::optional<double>> m_raw_scores{};    // Indexed parallel to m_rankers
         std::vector<std::optional<double>> m_contributions{}; // Unnormalized weight * score^FUSION_POWER per ranker
-        double m_score{0.0}; // Normalized fused score, filled in once every ranker has run
+        double m_relevance{0.0}; // Normalized fused score, filled in once every ranker has run
+        double m_prior{0.0};     // Usage prior, see IRanker::prior
+        double m_score{0.0};     // m_relevance with the usage boost
     };
 
     std::unordered_map<size_t, Candidate> candidates; // File id -> candidate
@@ -99,11 +101,25 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
     // (not just the rankers that returned the result) means results several rankers agree on rise.
     const double max_score = active_weight;
 
+    // Usage boost: score = relevance * (1 + PRIOR_BOOST * prior) / (1 + PRIOR_BOOST), keeping scores in [0, 1].
+    // It only reorders results that already matched, so a much used app can't turn up for an unrelated query.
+    std::vector<const IRanker*> prior_rankers;
+    for (const auto& wr : m_rankers)
+    {
+        if (wr.active() && wr.m_ranker->has_prior()) { prior_rankers.push_back(wr.m_ranker.get()); }
+    }
+    const double boost_scale = prior_rankers.empty() ? 1.0 : 1.0 / (1.0 + configs::PRIOR_BOOST);
+
     std::vector<std::pair<size_t, const Candidate*>> ranked;
     ranked.reserve(candidates.size());
     for (auto& [id, candidate] : candidates)
     {
-        candidate.m_score = candidate.m_weighted_sum / max_score;
+        candidate.m_relevance = candidate.m_weighted_sum / max_score;
+        for (const IRanker* ranker : prior_rankers)
+        {
+            candidate.m_prior = std::max(candidate.m_prior, std::clamp(ranker->prior(id), 0.0, 1.0));
+        }
+        candidate.m_score = candidate.m_relevance * (1.0 + configs::PRIOR_BOOST * candidate.m_prior) * boost_scale;
         if (candidate.m_score > 0.0) { ranked.emplace_back(id, &candidate); }
     }
 
@@ -121,7 +137,7 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
         const auto& [id, candidate] = ranked[k];
 
         std::vector<RankerContribution> breakdown;
-        breakdown.reserve(m_rankers.size());
+        breakdown.reserve(m_rankers.size() + 1);
         for (size_t r = 0; r < m_rankers.size(); ++r)
         {
             const auto& wr = m_rankers[r];
@@ -131,7 +147,17 @@ std::vector<Result> Database::get_best(std::string_view query, size_t n) const
                 .m_weight = wr.m_weight,
                 .m_enabled = wr.active(),
                 .m_raw_score = candidate->m_raw_scores[r],
-                .m_contribution = contribution ? *contribution / max_score : 0.0,
+                .m_contribution = contribution ? *contribution / max_score * boost_scale : 0.0,
+            });
+        }
+        if (!prior_rankers.empty())
+        {
+            breakdown.push_back(RankerContribution{
+                .m_ranker = "Usage boost",
+                .m_weight = configs::PRIOR_BOOST,
+                .m_enabled = true,
+                .m_raw_score = candidate->m_prior > 0.0 ? std::optional(candidate->m_prior) : std::nullopt,
+                .m_contribution = candidate->m_relevance * configs::PRIOR_BOOST * candidate->m_prior * boost_scale,
             });
         }
 

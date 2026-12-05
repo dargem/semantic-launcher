@@ -1,5 +1,6 @@
 #include "src/ranker/semantic_ranker.hpp"
 #include "src/configs.hpp"
+#include "src/utils/text_utils.hpp"
 
 #include <algorithm>
 
@@ -39,6 +40,8 @@ void SemanticRanker::build_index(const std::vector<File>& files)
 std::vector<Match> SemanticRanker::get_best(std::string_view query, size_t n) const
 {
     if (query.empty() || n == 0 || m_vector_db.size() == 0) { return {}; }
+    // A letter or two carries no meaning to embed, and skipping it saves an embedding per early keystroke
+    if (text_utils::trimmed_length(query) <= configs::SHORT_QUERY_LENGTH) { return {}; }
 
     auto embedding = m_embedder.embed(query);
     if (embedding.empty()) { return {}; }

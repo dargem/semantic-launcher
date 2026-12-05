@@ -77,6 +77,7 @@ enum class RankerKind
     SEMANTIC,
     FUZZY_DESC,
     KEYWORD,
+    HISTORY,
 };
 
 enum class AggregatorKind
@@ -113,6 +114,20 @@ inline constexpr double FUZZY_NAME_WEIGHT = 1.0;
 inline constexpr double SEMANTIC_WEIGHT = 0.7;
 inline constexpr double FUZZY_DESC_WEIGHT = 0.1; // Mostly redundant with the semantic and keyword rankers
 inline constexpr double KEYWORD_WEIGHT = 1.5;
+// What was picked for a query before. A pick's score is 0.75 after one launch, so this weight lets one pick beat a
+// strong name match, which is the point: the user told us what the query means to them.
+inline constexpr double HISTORY_WEIGHT = 2.0;
+
+// Usage prior (see IRanker::prior): a matched file's fused score is multiplied by (1 + PRIOR_BOOST * prior) /
+// (1 + PRIOR_BOOST), so a much used app rises over an equally good match without beating a clearly better one
+inline constexpr double PRIOR_BOOST = 0.2;
+inline constexpr double LAUNCH_COUNT_HALF_PRIOR = 3.0;          // Decayed launch count giving a prior of 0.5
+inline constexpr double STEAM_PLAYTIME_HALF_PRIOR_HOURS = 20.0; // Steam playtime giving a prior of 0.5...
+inline constexpr double STEAM_RECENCY_HALF_LIFE_DAYS = 90.0;    // ...falling to half that if long unplayed
+
+// Launch history (src/data/launch_history.*)
+inline constexpr double HISTORY_HALF_LIFE_DAYS = 30.0; // Launch counts halve after this long
+inline constexpr size_t HISTORY_MAX_QUERIES = 500;     // (query, app) pairs kept; the least used are dropped
 
 // Order here is the order rankers appear in the settings panel and score breakdown
 inline const std::vector<RankerSetting> DEFAULT_RANKERS = {
@@ -120,6 +135,7 @@ inline const std::vector<RankerSetting> DEFAULT_RANKERS = {
     {.m_kind = RankerKind::SEMANTIC, .m_weight = SEMANTIC_WEIGHT, .m_enabled = true},
     {.m_kind = RankerKind::FUZZY_DESC, .m_weight = FUZZY_DESC_WEIGHT, .m_enabled = true},
     {.m_kind = RankerKind::KEYWORD, .m_weight = KEYWORD_WEIGHT, .m_enabled = true},
+    {.m_kind = RankerKind::HISTORY, .m_weight = HISTORY_WEIGHT, .m_enabled = true},
 };
 
 // Order matters: later aggregators can overwrite entries found by earlier ones (e.g. .desktop files win)
@@ -187,6 +203,24 @@ inline constexpr size_t SHORT_QUERY_LENGTH = 2;
 // need recalibration if you change the model.
 inline constexpr double SEMANTIC_SIMILARITY_FLOOR = 0.6;
 inline constexpr double SEMANTIC_SIMILARITY_CEILING = 0.85;
+
+// The name ranker also matches a file's executable name ("code" for Visual Studio Code), scaled by this so the
+// real name wins ties. Skipped when several files share the executable, and for these generic runners.
+inline constexpr double EXECUTABLE_NAME_SCALE = 0.85;
+inline constexpr std::array<std::string_view, 14> GENERIC_EXECUTABLES = {"env",
+                                                                         "sh",
+                                                                         "bash",
+                                                                         "python",
+                                                                         "python3",
+                                                                         "java",
+                                                                         "wine",
+                                                                         "flatpak",
+                                                                         "snap",
+                                                                         "gtk-launch",
+                                                                         "xdg-open",
+                                                                         "gio",
+                                                                         "kioclient",
+                                                                         "kde-open"};
 
 // Name matches scoring below this are dropped: the query's letters were found, but scattered mid-word rather
 // than at word starts or in runs (e.g. "fire" in "LibreOffice Impress")

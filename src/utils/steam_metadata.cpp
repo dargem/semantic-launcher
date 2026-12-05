@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cstring>
 #include <limits>
@@ -128,6 +129,68 @@ std::optional<std::string> vdf_value(std::string_view vdf, std::string_view key)
         }
     }
     return std::nullopt;
+}
+
+// Per appid playtime and last played time from localconfig.vdf's .../Steam/apps/<appid> blocks
+template <typename Usage>
+std::unordered_map<uint32_t, Usage> parse_usage(std::string_view vdf)
+{
+    const auto equals_lower = [](std::string_view text, std::string_view lower)
+    {
+        return std::ranges::equal(
+            text, lower, [](char a, char b) { return std::tolower(static_cast<unsigned char>(a)) == b; });
+    };
+    const auto to_int = [](std::string_view text)
+    {
+        int64_t value = 0;
+        std::from_chars(text.data(), text.data() + text.size(), value);
+        return value;
+    };
+
+    std::unordered_map<uint32_t, Usage> usage;
+    std::vector<std::string_view> path;  // Keys of the open blocks
+    std::optional<std::string_view> key; // A key waiting for its value or block
+    for (size_t pos = 0; pos < vdf.size(); ++pos)
+    {
+        const char c = vdf[pos];
+        if (c == '{')
+        {
+            path.push_back(key.value_or(""));
+            key.reset();
+        }
+        else if (c == '}')
+        {
+            if (!path.empty()) path.pop_back();
+            key.reset();
+        }
+        else if (c == '"')
+        {
+            // The values wanted are plain numbers, so escapes only need skipping, not resolving
+            const size_t start = pos + 1;
+            for (++pos; pos < vdf.size() && vdf[pos] != '"'; ++pos)
+            {
+                if (vdf[pos] == '\\') ++pos;
+            }
+            const std::string_view token = vdf.substr(start, std::min(pos, vdf.size()) - start);
+            if (!key)
+            {
+                key = token;
+                continue;
+            }
+
+            const size_t depth = path.size();
+            if (depth >= 3 && equals_lower(path[depth - 3], "steam") && equals_lower(path[depth - 2], "apps"))
+            {
+                if (const auto appid = parse_appid(path[depth - 1]))
+                {
+                    if (*key == "Playtime") usage[*appid].m_playtime_minutes = static_cast<uint32_t>(to_int(token));
+                    else if (*key == "LastPlayed") usage[*appid].m_last_played = to_int(token);
+                }
+            }
+            key.reset();
+        }
+    }
+    return usage;
 }
 
 // Parses JSON that may be several documents back to back: Steam sometimes appends a second array to a library
@@ -346,6 +409,15 @@ void SteamMetadata::load()
     std::ranges::sort(users, std::greater{}, [](const auto& user) { return user.first; });
     for (auto& [time, dir] : users) m_user_dirs.push_back(std::move(dir));
 
+    // Playtime of whoever used Steam last
+    if (!m_user_dirs.empty())
+    {
+        if (const auto vdf = read_file(m_user_dirs.front() / "config/localconfig.vdf"))
+        {
+            m_usage = parse_usage<Usage>(std::string_view(vdf->constData(), vdf->size()));
+        }
+    }
+
     // Tag names, preferring English (what the embedding model reads best) over the client's language
     for (const auto& dir : m_user_dirs)
     {
@@ -482,6 +554,12 @@ void SteamMetadata::enrich(File& file)
     if (!appid) { return; }
     if (!m_loaded) { load(); }
     if (!m_root) { return; }
+
+    if (const auto usage = m_usage.find(*appid); usage != m_usage.end())
+    {
+        file.m_playtime_minutes = usage->second.m_playtime_minutes;
+        file.m_last_played = usage->second.m_last_played;
+    }
 
     // Demos have no tags and often no snippet of their own: borrow the full game's
     AppInfo info = app_info(*appid);

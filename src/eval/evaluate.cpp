@@ -10,9 +10,11 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <ranges>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -163,25 +165,12 @@ void print_row(const std::string& label, const Totals& t)
                 t.m_mrr / n);
 }
 
-} // namespace
-
-int run_evaluation(const std::filesystem::path& queries_path, bool all_sources)
+// Scores every query against the database as it is aggregated now and prints the report under a title
+void evaluate_pass(const Database& database,
+                   const std::vector<LabelledQuery>& queries,
+                   const std::filesystem::path& queries_path,
+                   std::string_view title)
 {
-    std::vector<LabelledQuery> queries;
-    if (!load_queries(queries_path, queries)) { return 1; }
-    if (queries.empty())
-    {
-        std::cerr << "No queries in " << queries_path << '\n';
-        return 1;
-    }
-
-    Database database(make_default_rankers(), make_default_aggregators());
-    if (all_sources)
-    {
-        for (size_t i = 0; i < database.aggregators().size(); ++i) { database.set_aggregator_enabled(i, true); }
-    }
-    database.reaggregate();
-
     std::unordered_set<std::string> names;
     for (const auto& file : database.files()) { names.insert(file.m_name); }
 
@@ -234,7 +223,8 @@ int run_evaluation(const std::filesystem::path& queries_path, bool all_sources)
         }
     }
 
-    std::cout << "\nEvaluated " << overall.m_count << " queries from " << queries_path.string() << " against "
+    std::cout << "\n== " << title << " ==\n";
+    std::cout << "Evaluated " << overall.m_count << " queries from " << queries_path.string() << " against "
               << database.file_count() << " items";
     if (skipped > 0) { std::cout << " (" << skipped << " skipped: none of their labelled apps are installed)"; }
     std::cout << "\nSources:";
@@ -256,5 +246,40 @@ int run_evaluation(const std::filesystem::path& queries_path, bool all_sources)
     std::cout << "\nTop result wrong (" << misses.size() << "):\n";
     for (const auto& line : misses) { std::cout << line << '\n'; }
     std::cout << std::flush;
+}
+
+} // namespace
+
+int run_evaluation(const std::filesystem::path& queries_path)
+{
+    std::vector<LabelledQuery> queries;
+    if (!load_queries(queries_path, queries)) { return 1; }
+    if (queries.empty())
+    {
+        std::cerr << "No queries in " << queries_path << '\n';
+        return 1;
+    }
+
+    // An empty in-memory history: results must not depend on what this machine launched. Steam playtime still counts.
+    Database database(make_default_rankers(std::make_shared<LaunchHistory>()), make_default_aggregators());
+    database.reaggregate();
+    evaluate_pass(database, queries, queries_path, "Default sources");
+
+    // Same database again with every aggregator on; the semantic ranker's embedding cache carries over
+    bool any_added = false;
+    for (size_t i = 0; i < database.aggregators().size(); ++i)
+    {
+        const auto& [aggregator, enabled] = database.aggregators()[i];
+        if (enabled || !aggregator->check_applicable()) { continue; }
+        database.set_aggregator_enabled(i, true);
+        any_added = true;
+    }
+    if (!any_added)
+    {
+        std::cout << "\n== All sources ==\nSkipped: every applicable source is already on by default\n";
+        return 0;
+    }
+    database.reaggregate();
+    evaluate_pass(database, queries, queries_path, "All sources");
     return 0;
 }

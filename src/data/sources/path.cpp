@@ -116,22 +116,7 @@ void Path::aggregate(std::vector<File>& files, std::unordered_map<std::string, s
     for (auto& file : found)
     {
         if (auto it = descriptions.find(file.m_name); it != descriptions.end()) file.m_description = it->second;
-
-        if (auto match = find_membership(membership, file))
-        {
-            // Already known (e.g. from pacman), only fill in a missing description
-            size_t id = *match;
-            File& existing = files[id];
-            if (existing.m_description.empty() && !file.m_description.empty())
-            {
-                existing.m_description = file.m_description;
-            }
-            register_membership(membership, existing, id);
-        }
-        else
-        {
-            size_t id = add_file(files, file);
-            register_membership(membership, file, id);
-        }
+        // Already known (e.g. from pacman) only fills in a missing description
+        add_command(files, membership, std::move(file));
     }
 }

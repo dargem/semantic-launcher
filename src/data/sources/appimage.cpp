@@ -10,6 +10,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <algorithm>
+#include <optional>
 
 AppImage::AppImage()
 {
@@ -142,13 +143,34 @@ void AppImage::aggregate(std::vector<File>& files, std::unordered_map<std::strin
             }
             if (!cached->second.m_file) { continue; }
             const File& file = *cached->second.m_file;
+            const auto resolved = resolve_executable(file.m_executable);
 
-            if (auto match = find_membership(membership, file)) { register_membership(membership, file, *match); }
-            else
+            // A .desktop entry that already launches this AppImage wins
+            if (resolved)
+            {
+                if (auto it = membership.find(app_entry_key(*resolved)); it != membership.end())
+                {
+                    register_membership(membership, file, it->second);
+                    continue;
+                }
+            }
+
+            std::optional<size_t> match = find_membership(membership, file);
+            if (!match && resolved)
+            {
+                // A bare command for it, e.g. a ~/.local/bin/discord symlink to the AppImage
+                if (auto it = membership.find(command_key(*resolved)); it != membership.end()) { match = it->second; }
+            }
+
+            if (!match)
             {
                 size_t id = add_file(files, file);
                 register_membership(membership, file, id);
+                continue;
             }
+            // Replaces a bare command, but not an app entry of the same name
+            if (files[*match].m_command_line) { files[*match] = file; }
+            register_membership(membership, file, *match);
         }
     }
 }
