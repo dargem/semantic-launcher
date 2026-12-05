@@ -71,3 +71,6 @@ Testing/
 # personal evaluation files
 eval/*
 !eval/sample.tsv
+
+# models
+models/*
