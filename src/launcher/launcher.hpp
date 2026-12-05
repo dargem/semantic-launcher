@@ -3,6 +3,7 @@
 #include "src/configs.hpp"
 #include "src/data/result.hpp"
 #include <QProcessEnvironment>
+#include <optional>
 
 class Launcher
 {
@@ -13,7 +14,10 @@ public:
 
     void launch(const File& f) const;
 
+    // The terminal terminal apps open in: $TERMINAL if set and found, else the first of configs::TERMINALS on
+    // $PATH. Looked up on each launch, so a terminal installed while the daemon runs is picked up.
+    std::optional<configs::TerminalSetting> find_terminal() const;
+
 private:
-    configs::TerminalSetting m_terminal;
     QProcessEnvironment m_env;
 };

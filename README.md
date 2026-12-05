@@ -18,7 +18,7 @@ A Wayland-native application launcher for Linux (primarily Arch Linux). It combi
   - Duplicates are merged: aliases of the same program (e.g. `rvim` → `vim`) become one entry, and a `.desktop` entry replaces the bare command it launches (`vlc` → VLC media player).
 - **Settings panel**: Turn rankers and sources on or off at runtime from the settings wheel. Changing a source re-indexes in the background.
 - **Score breakdown**: Hover the info icon on a result to see what it launches and how much each ranker added to its score.
-- **Terminal apps**: TUI and command-line apps open in the first available terminal emulator.
+- **Terminal apps**: TUI and command-line apps open in `$TERMINAL`, or else the first terminal emulator found from a built-in list.
 - **Daemon mode**: Indexes once on startup and then opens instantly from a keybinding.
 
 ## Prerequisites
@@ -27,7 +27,7 @@ A Wayland-native application launcher for Linux (primarily Arch Linux). It combi
 - **Qt6** (6.5 or newer: Quick, Network)
 - **LayerShellQt**
 - **CMake** 3.28 or newer, and a C++23 compiler
-- **man-db** (`mandb` and `whatis`, required at configure time)
+- **man-db** (`mandb` and `whatis`, required at configure time): `whatis` gives commands from the `$PATH` source the descriptions semantic search needs
 - **Git** (CMake downloads `llama.cpp`, `usearch` and `rapidfuzz` during configuration)
 - **A GGUF embedding model** (see below)
 
@@ -52,8 +52,8 @@ Place a GGUF embedding model at `models/model.gguf`:
 
 ```bash
 mkdir -p models
-# Example: a small, fast embedding model, this was the modelled used when tuning configs so it is suggested
-wget -O models/model.gguf https://huggingface.co/second-state/BGE-Micro-v2-GGUF/resolve/main/bge-micro-v2-Q8_0.gguf
+# bge-small-en-v1.5 (f16, 67 MB, MIT licensed): the model the defaults were tuned on
+wget -O models/model.gguf https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/bge-small-en-v1.5-f16.gguf
 ```
 
 At startup the model is looked up in `$SEMANTIC_LAUNCHER_MODEL_PATH` (a file path), then in `models/` next to the working directory or the binary, then in `~/.local/share/semantic-launcher/models`, `/usr/local/share/semantic-launcher/models` and `/usr/share/semantic-launcher/models`.
@@ -67,7 +67,7 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --target semantic-launcher
 ```
 
-The model is copied into the build directory at configure time, so `./build/semantic-launcher` works straight away.
+If `models/model.gguf` exists, it is copied into the build directory at configure time, so `./build/semantic-launcher` works straight away. Without it the build still succeeds and the launcher looks for the model at runtime.
 
 ### 4. Install (optional)
 
@@ -75,7 +75,7 @@ The model is copied into the build directory at configure time, so `./build/sema
 sudo cmake --install build
 ```
 
-This installs the binary and copies `models/` to `<prefix>/share/semantic-launcher/models`, where the launcher finds it.
+This installs the binary and, if present, copies `models/model.gguf` to `<prefix>/share/semantic-launcher/models`, where the launcher finds it.
 
 ## Usage
 
@@ -150,7 +150,7 @@ All settings are compile-time constants in `src/configs.hpp`. Rebuild after chan
 - `SEMANTIC_SIMILARITY_FLOOR` / `SEMANTIC_SIMILARITY_CEILING`: The cosine similarity range mapped to semantic scores of 0 to 1. Results at or below the floor are dropped. Tuned for the example model, so recalibrate them if you change models.
 - `MIN_NAME_MATCH_SCORE`, `TYPO_SIMILARITY_CUTOFF`, `TYPO_SCORE_SCALE`: Fuzzy and typo matching thresholds.
 - `APPIMAGE_DIRS`: Folders searched for AppImages. Each one found is run with `--appimage-extract` to read its metadata, so only list folders with apps you trust.
-- `TERMINALS`: Terminal emulators to use for terminal apps, in order of preference. A terminal that isn't listed won't be used.
+- `TERMINALS`: Terminal emulators to use for terminal apps, in order of preference, with the flags each needs to run a command. `$TERMINAL` takes priority when set; if it isn't on this list it is run with `-e`.
 
 ## Measuring search quality
 
@@ -158,7 +158,7 @@ All settings are compile-time constants in `src/configs.hpp`. Rebuild after chan
 ./build/semantic-launcher --test [FILE]
 ```
 
-This runs labelled queries (default: `eval/queries.tsv`) through the search, without the UI or launch history. It prints nDCG@7, top-1 accuracy and MRR for each query type, first with the default sources and then with every available source turned on. `eval/sample.csv` contains the format and more information. `eval/queries.tsv` is not provided since it is labelled for applications on my own machine, the sample can be used as a starting point. Run it before / after changing weights / rankers for testing.
+This runs labelled queries (default: `eval/queries.tsv`) through the search, without the UI or launch history. It prints nDCG@7, top-1 accuracy and MRR for each query type, first with the default sources and then with every available source turned on. `eval/sample.tsv` contains the format and more information. `eval/queries.tsv` is not provided since it is labelled for applications on my own machine, the sample can be used as a starting point. Run it before / after changing weights / rankers for testing.
 
 ## How ranking works
 

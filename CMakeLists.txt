@@ -35,7 +35,8 @@ FetchContent_MakeAvailable(rapidfuzz)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Network)
 find_package(LayerShellQt REQUIRED)
 
-# Make sure these exist (at compile time at least I guess)
+# whatis (man-db) gives commands from the $PATH source their descriptions; without them those commands get no
+# embeddings and rank much worse, so man-db is required rather than optional
 find_program(MANDB_EXECUTABLE mandb REQUIRED)
 find_program(WHATIS_EXECUTABLE whatis REQUIRED)
 
@@ -69,7 +70,15 @@ qt_add_executable(semantic-launcher
     src/ranker/fuzzy_match.cpp
 )
 
-file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/models DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
+# The model is optional at build time: it can also be installed separately or pointed to at runtime
+# (see configs::resolve_model_path). When present it's copied next to the binary so ./build/semantic-launcher works.
+set(SEMANTIC_LAUNCHER_MODEL ${CMAKE_CURRENT_SOURCE_DIR}/models/model.gguf)
+if(EXISTS ${SEMANTIC_LAUNCHER_MODEL})
+    file(COPY ${SEMANTIC_LAUNCHER_MODEL} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/models)
+else()
+    message(WARNING "No embedding model at models/model.gguf: the launcher will look for one at runtime "
+                    "(see README, or set SEMANTIC_LAUNCHER_MODEL_PATH).")
+endif()
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
@@ -103,4 +112,6 @@ target_link_libraries(semantic-launcher
 include(GNUInstallDirs)
 install(TARGETS semantic-launcher)
 # resolve_model_path() looks in <bin>/../share/semantic-launcher/models
-install(DIRECTORY models/ DESTINATION ${CMAKE_INSTALL_DATADIR}/semantic-launcher/models)
+if(EXISTS ${SEMANTIC_LAUNCHER_MODEL})
+    install(FILES ${SEMANTIC_LAUNCHER_MODEL} DESTINATION ${CMAKE_INSTALL_DATADIR}/semantic-launcher/models)
+endif()

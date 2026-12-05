@@ -1,0 +1,63 @@
+# Maintainer: Tristan Dyson <tristanxdyson@gmail.com>
+
+pkgname=semantic-launcher-git
+_pkgname=semantic-launcher
+pkgver=0.1.0.r80.g15db16b
+pkgrel=1
+pkgdesc="Wayland app launcher combining fuzzy matching with local semantic search"
+arch=('x86_64' 'aarch64')
+url="https://github.com/dargem/semantic-launcher"
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'layer-shell-qt' 'man-db' 'gcc-libs' 'glibc')
+makedepends=('git' 'cmake' 'ninja')
+optdepends=('xdg-terminal-exec: open terminal apps in your default terminal')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+
+# Same versions CMakeLists.txt pins for FetchContent; the build is pointed at these so it needs no network.
+# Keep them in sync when bumping a dependency there.
+_llama=b10830
+_usearch=a985f77553d2d58d5ef1516eafaae81480bb3c30
+_rapidfuzz=82662f3623b3ca3645e543f677fc32fb8bd1fb95
+
+# Embedding model (MIT)
+_model=bge-small-en-v1.5-f16.gguf
+
+source=("git+$url.git"
+        "llama.cpp-$_llama.tar.gz::https://github.com/ggml-org/llama.cpp/archive/refs/tags/$_llama.tar.gz"
+        "usearch-$_usearch.tar.gz::https://github.com/unum-cloud/USearch/archive/$_usearch.tar.gz"
+        "rapidfuzz-cpp-$_rapidfuzz.tar.gz::https://github.com/rapidfuzz/rapidfuzz-cpp/archive/$_rapidfuzz.tar.gz"
+        "$_model::https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/$_model")
+sha256sums=('SKIP'
+            'e8a4cc5bc213004e70803225559c409f3ca2e497d1a8e757079a30a03d9670a6'
+            'dcdc0b69fbb6660aeea7e8f89ab354805f59d52d4ee1beebe70a339699cb8601'
+            '5351adcbc8285cb0fb8e9c0585a727d512c204c6b5b979a5d7af2d0be7e199c3'
+            'f0b2fef971e8366438bfd2d9aefea1b0115919389448806d290237f638bae999')
+
+pkgver() {
+    cd "$_pkgname"
+    local version
+    version=$(sed -n 's/^project(.* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+    printf "%s.r%s.g%s" "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+    # llama.cpp builds with -march=native by default (GGML_NATIVE), which is fine for a package built on the
+    # machine it runs on and keeps embedding fast
+    cmake -B build -S "$_pkgname" -G Ninja \
+        -DCMAKE_BUILD_TYPE=None \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+        -DFETCHCONTENT_SOURCE_DIR_LLAMA_CPP="$srcdir/llama.cpp-$_llama" \
+        -DFETCHCONTENT_SOURCE_DIR_USEARCH="$srcdir/USearch-$_usearch" \
+        -DFETCHCONTENT_SOURCE_DIR_RAPIDFUZZ="$srcdir/rapidfuzz-cpp-$_rapidfuzz" \
+        -DLLAMA_BUILD_NUMBER="${_llama#b}" \
+        -Wno-dev
+    cmake --build build --target semantic-launcher
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build
+    install -Dm644 "$_model" "$pkgdir/usr/share/$_pkgname/models/model.gguf"
+    install -Dm644 "$_pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

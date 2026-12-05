@@ -179,11 +179,14 @@ struct TerminalSetting
     std::vector<std::string> m_flags; // Arguments placed before the command to run, which is appended as separate args
 };
 
-// The terminals to check for on startup, if your terminal is not here it will not "see" it
-// Earlier on the list == higher preference, if an undesired terminal is being used reorder it,
-// or just delete the one you don't want
+// Terminals that terminal apps can open in, looked up when an app is launched. $TERMINAL wins if it's set (with
+// its flags from this list, or "-e" if it isn't listed), then the first of these found on $PATH. Earlier on the
+// list == higher preference: reorder it if an undesired terminal is being used.
+// xdg-terminal-exec comes first since it opens the user's configured default terminal.
 inline const std::vector<TerminalSetting> TERMINALS = {
+    {.m_name = "xdg-terminal-exec", .m_flags = {}},
     {.m_name = "kitty", .m_flags = {}},
+    {.m_name = "ghostty", .m_flags = {"-e"}},
     {.m_name = "alacritty", .m_flags = {"-e"}},
     {.m_name = "wezterm", .m_flags = {"start", "--"}},
     {.m_name = "konsole", .m_flags = {"-e"}},
@@ -192,6 +195,9 @@ inline const std::vector<TerminalSetting> TERMINALS = {
     {.m_name = "foot", .m_flags = {}},
     {.m_name = "xterm", .m_flags = {"-e"}},
 };
+
+// Flags for a $TERMINAL that isn't in TERMINALS; most terminals take the command to run after -e
+inline const std::vector<std::string> UNKNOWN_TERMINAL_FLAGS = {"-e"};
 
 // Queries (and, for descriptions, query words) this short only get in-order matching: typo matching
 // needs more letters to mean anything, and description words this short are ignored
