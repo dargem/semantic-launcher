@@ -1,5 +1,8 @@
 #include "src/engine/search_engine.hpp"
+#include "src/calculator/calculator.hpp"
 #include "src/engine/defaults.hpp"
+#include <QClipboard>
+#include <QGuiApplication>
 #include <QProcess>
 #include <QString>
 #include <QVariantList>
@@ -94,6 +97,7 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
     case ScoreRole: return e.m_score;
     case DescriptionRole: return QString::fromStdString(e.m_file.m_description);
     case IsTerminalRole: return e.m_file.m_launch_type == LaunchType::TERMINAL;
+    case IsCalculatorRole: return e.m_kind == ResultKind::CALCULATOR;
     case ArgsRole:
     {
         // Display only: quote arguments containing spaces so the split stays visible
@@ -135,7 +139,8 @@ QHash<int, QByteArray> SearchResultModel::roleNames() const
             {DescriptionRole, "description"},
             {IsTerminalRole, "isTerminal"},
             {ArgsRole, "args"},
-            {BreakdownRole, "breakdown"}};
+            {BreakdownRole, "breakdown"},
+            {IsCalculatorRole, "isCalculator"}};
 }
 
 void SearchResultModel::set_results(const QList<Result>& results)
@@ -182,18 +187,48 @@ void SearchEngine::run_query()
         return;
     }
 
-    // The database is being rebuilt on the worker thread; the query is re-run once it finishes
-    if (busy()) { return; }
+    const std::string query = m_last_query.toStdString();
+    QList<Result> results;
 
-    auto results = m_database.get_best(m_last_query.toStdString(), 7);
+    // A calculation goes above the apps. It needs no index, so it's shown while indexing too.
+    if (const auto value = calculator::calculate(query))
+    {
+        const std::string expression = query.starts_with('=') ? query.substr(1) : query;
+        results.push_back(Result{.m_file = File{.m_name = *value,
+                                                .m_description = expression + "  ·  Enter to copy",
+                                                .m_icon = std::filesystem::path("accessories-calculator")},
+                                 .m_kind = ResultKind::CALCULATOR,
+                                 .m_score = 1.0f});
+    }
 
-    m_model.set_results(QList<Result>(results.begin(), results.end()));
+    if (busy())
+    {
+        // The database is being rebuilt on the worker thread: the apps already shown stay (dimmed) until the query
+        // is re-run once it finishes
+        for (int row = 0; row < m_model.rowCount(); ++row)
+        {
+            Result shown = m_model.get_result(row);
+            if (shown.m_kind == ResultKind::APP) { results.push_back(std::move(shown)); }
+        }
+    }
+    else
+    {
+        for (auto& result : m_database.get_best(query, 7)) { results.push_back(std::move(result)); }
+    }
+
+    m_model.set_results(results);
 }
 
 // Launching result of that index
 Q_INVOKABLE void SearchEngine::launch(int index)
 {
     Result result = m_model.get_result(index);
+    if (result.m_kind == ResultKind::CALCULATOR)
+    {
+        // The daemon keeps running, so the clipboard keeps the text after the window hides
+        QGuiApplication::clipboard()->setText(QString::fromStdString(result.m_file.m_name));
+        return;
+    }
     if (result.m_file.m_executable.empty()) { return; }
 
     m_launcher.launch(result.m_file);

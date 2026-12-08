@@ -37,10 +37,17 @@ struct RankerContribution
     double m_contribution{0.0};          // share of the fused score; contributions sum to m_score
 };
 
+enum class ResultKind
+{
+    APP,        // m_file is launched on activation
+    CALCULATOR, // m_file.m_name holds the result, which activation copies to the clipboard
+};
+
 /* A result of the search */
 struct Result
 {
     File m_file;
+    ResultKind m_kind{ResultKind::APP};
     float m_score{0.0f};                           // Score of a result: [0, 1] 1 is ideal
     std::vector<RankerContribution> m_breakdown{}; // Filled in by Database when fusing rankers
 };

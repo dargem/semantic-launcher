@@ -8,6 +8,7 @@ Item {
     id: appIcon
     property string icon
     property bool terminal: false
+    property bool calculator: false
     readonly property bool isPath: icon.startsWith("/") || icon.startsWith("file://")
     readonly property bool loaded: iconLoader.item !== null && iconLoader.item.status === Image.Ready
 
@@ -35,7 +36,7 @@ Item {
 
     Text {
         anchors.centerIn: parent
-        text: appIcon.terminal ? ">_" : "\u{1F5B5}"
+        text: appIcon.calculator ? "=" : appIcon.terminal ? ">_" : "\u{1F5B5}"
         color: Theme.textMuted
         font.pixelSize: 20
         visible: !appIcon.loaded

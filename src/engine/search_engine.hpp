@@ -24,7 +24,8 @@ public:
         DescriptionRole,
         IsTerminalRole,
         ArgsRole,
-        BreakdownRole
+        BreakdownRole,
+        IsCalculatorRole
     };
     // NOLINTEND(readability-identifier-naming)
 
@@ -59,7 +60,7 @@ public:
     ~SearchEngine() override;
 
     Q_INVOKABLE void search(const QString& query); // gets called from QML on every keystroke
-    Q_INVOKABLE void launch(int index);            // gets called on Enter / click
+    Q_INVOKABLE void launch(int index);            // gets called on Enter / click; copies a calculator result
 
     // Re-runs the last query immediately
     Q_INVOKABLE void setRankerEnabled(int index, bool enabled);

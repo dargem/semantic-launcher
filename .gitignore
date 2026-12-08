@@ -76,5 +76,7 @@ eval/*
 models/*
 *.gguf
 
-# profiling output
+# other
 heaptrack.*
+.claude
+.venv-convert

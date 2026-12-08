@@ -41,6 +41,7 @@ qt_policy(SET QTP0004 NEW)
 
 qt_add_executable(hunch
     src/main.cpp
+    src/calculator/calculator.cpp
     src/engine/search_engine.cpp
     src/engine/defaults.cpp
     src/eval/evaluate.cpp

@@ -18,6 +18,7 @@ A Wayland-native application launcher for Linux (primarily Arch Linux). It combi
   - Duplicates are merged: aliases of the same program (e.g. `rvim` → `vim`) become one entry, and a `.desktop` entry replaces the bare command it launches (`vlc` → VLC media player).
 - **Settings panel**: Turn rankers and sources on or off at runtime from the settings wheel. Changing a source re-indexes in the background.
 - **Score breakdown**: Hover the info icon on a result to see what it launches and how much each ranker added to its score.
+- **Calculator**: Type a calculation (`2+2*3`, `sqrt(2)`, `5!`, `0xff+1`) and its result appears above the apps; `Enter` copies it to the clipboard. Supports `+ - * / %`, `^` or `**`, `!`, parentheses, `pi`, `tau`, `e`, and `sqrt cbrt abs exp ln log log2 sin cos tan asin acos atan floor ceil round` (radians). A plain number or name (`2048`, `pi`) searches apps as usual; start with `=` to force the calculator (`=pi`).
 - **Terminal apps**: TUI and command-line apps open in `$TERMINAL`, or else the first terminal emulator found from a built-in list.
 - **Daemon mode**: Indexes once on startup and then opens instantly from a keybinding.
 
@@ -81,12 +82,12 @@ This installs the binary and, if present, copies `models/model.gguf` to `<prefix
 
 ### Keys
 
-| Key       | Action                                    |
-| --------- | ----------------------------------------- |
-| Type      | Search (top 7 results update as you type) |
-| `↑` / `↓` | Move the selection                        |
-| `Enter`   | Launch the selected result                |
-| `Esc`     | Hide the launcher                         |
+| Key       | Action                                                   |
+| --------- | -------------------------------------------------------- |
+| Type      | Search (top 7 results update as you type)                |
+| `↑` / `↓` | Move the selection                                       |
+| `Enter`   | Launch the selected result (or copy a calculator result) |
+| `Esc`     | Hide the launcher                                        |
 
 Click the settings wheel to turn rankers and sources on or off, and hover a result's info icon to see its launch command and score breakdown.
 

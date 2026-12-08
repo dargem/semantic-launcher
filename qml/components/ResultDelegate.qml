@@ -17,6 +17,7 @@ Rectangle {
     required property bool isTerminal
     required property string args
     required property var breakdown
+    required property bool isCalculator
 
     property bool current: false
     property bool expanded: false
@@ -63,6 +64,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             icon: row.icon
             terminal: row.isTerminal
+            calculator: row.isCalculator
         }
 
         Column {
@@ -98,12 +100,15 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 8
 
+            // A calculation has no ranking to show
             ScoreBadge {
                 score: row.score
+                visible: !row.isCalculator
             }
 
             // Info sign: hover to expand the row with launch + ranking details
             Rectangle {
+                visible: !row.isCalculator
                 width: 26
                 height: 26
                 radius: 13
