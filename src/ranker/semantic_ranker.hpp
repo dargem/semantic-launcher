@@ -4,8 +4,6 @@
 #include "src/ranker/i_ranker.hpp"
 #include <string>
 #include <unordered_map>
-#include <usearch/index.hpp>
-#include <usearch/index_dense.hpp>
 #include <vector>
 
 class SemanticRanker : public IRanker
@@ -22,7 +20,11 @@ public:
 
 private:
     Embedder m_embedder;
-    unum::usearch::index_dense_t m_vector_db;
+    size_t m_dimensions;
+
+    // Indexed files' embeddings, one row of m_dimensions floats each, and the file id of each row
+    std::vector<float> m_vectors;
+    std::vector<size_t> m_ids;
 
     // Embedded text -> embedding, so rebuilding after re-aggregation only embeds new texts
     std::unordered_map<std::string, std::vector<float>> m_embedding_cache;

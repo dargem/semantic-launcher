@@ -10,12 +10,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
-FetchContent_Declare(usearch 
-    GIT_REPOSITORY https://github.com/unum-cloud/USearch.git
-    GIT_TAG a985f77553d2d58d5ef1516eafaae81480bb3c30 # v2.26.6 (newer main drops usearch::usearch)
-)
-FetchContent_MakeAvailable(usearch)
-
 # llama.cpp is linked statically and kept out of `cmake --install`: otherwise installing would also copy its
 # shared libraries, headers and CMake/pkg-config files into the prefix, clashing with a system llama.cpp
 set(BUILD_SHARED_LIBS OFF)
@@ -104,7 +98,6 @@ target_link_libraries(hunch
     PRIVATE Qt6::Quick
     PRIVATE Qt6::Network
     PRIVATE LayerShellQt::Interface
-    PRIVATE usearch::usearch
     PRIVATE llama
     PRIVATE rapidfuzz::rapidfuzz
 )

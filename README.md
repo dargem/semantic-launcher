@@ -4,7 +4,7 @@ A Wayland-native application launcher for Linux (primarily Arch Linux). It combi
 
 ## Features
 
-- **Semantic search**: A local GGUF embedding model (via `llama.cpp`) and a vector index (`usearch`) match queries by meaning. For example, _"web browser"_ finds Firefox or Chrome, and _"screen recorder"_ finds Spectacle.
+- **Semantic search**: A local GGUF embedding model (via `llama.cpp`) matches queries by meaning. For example, _"web browser"_ finds Firefox or Chrome, and _"screen recorder"_ finds Spectacle.
 - **Fuzzy name matching**: Matches letters in order and rewards word starts and runs, so `vsc` finds Visual Studio Code. Typos (`konsle` → Konsole) are caught by an edit-distance fallback (`rapidfuzz`). Executable names also match, so `code` finds Visual Studio Code.
 - **Keyword and description matching**: Matches query words against `.desktop` `Keywords=` / `GenericName=`, Steam store tags and app descriptions. Rare words count for more than common ones.
 - **Learns from your launches**: The app you picked for a query, or for a query that starts the same way, is ranked higher next time. Apps you launch often get a small boost when they already match. Launch counts fade over time.
@@ -28,7 +28,7 @@ A Wayland-native application launcher for Linux (primarily Arch Linux). It combi
 - **LayerShellQt**
 - **CMake** 3.28 or newer, and a C++23 compiler
 - **man-db** (`mandb` and `whatis`, required at configure time): `whatis` gives commands from the `$PATH` source the descriptions semantic search needs
-- **Git** (CMake downloads `llama.cpp`, `usearch` and `rapidfuzz` during configuration)
+- **Git** (CMake downloads `llama.cpp` and `rapidfuzz` during configuration)
 - **A GGUF embedding model** (see below)
 
 On Arch Linux:
@@ -173,7 +173,7 @@ Each query is sent to several independent rankers. Each one returns its best can
 | **Launch history**      | What you launched for this query before                   | 2.0            |
 
 - **Fuzzy (name)**: Matches the query's letters in order and rewards letters at word starts and runs of consecutive letters, so `vsc` and `visual` both find Visual Studio Code. It also tries the name with punctuation removed. If nothing matches in order, it falls back to an edit-distance score, which catches typos like `konsle`. The executable's name (`code`) is matched too, at a slightly lower score, but only when no other app has the same executable.
-- **Semantic**: Embeds every app's description once with the local GGUF model and stores the vectors in a `usearch` index. The query is embedded the same way, and apps are ranked by cosine similarity. The similarity is rescaled so `SEMANTIC_SIMILARITY_FLOOR` maps to 0 and `SEMANTIC_SIMILARITY_CEILING` maps to 1, which keeps its scores comparable with the other rankers. Anything at or below the floor is dropped. It skips queries of two letters or fewer, where meaning is unreliable, and apps with no description. Embeddings are cached by description, so re-indexing only embeds new ones.
+- **Semantic**: Embeds every app's description once with the local GGUF model. The query is embedded the same way, and apps are ranked by cosine similarity, comparing the query against every app (exact search). The similarity is rescaled so `SEMANTIC_SIMILARITY_FLOOR` maps to 0 and `SEMANTIC_SIMILARITY_CEILING` maps to 1, which keeps its scores comparable with the other rankers. Anything at or below the floor is dropped. It skips queries of two letters or fewer, where meaning is unreliable, and bare commands with no description (an app with none is embedded by its name instead). Embeddings are cached by the text embedded, so re-indexing only embeds new ones.
 - **Keywords** and **Fuzzy (description)**: Both match query words against words in the app, either exactly, by prefix or (for descriptions only) with a small typo. Each query word is weighted by how rare it is across all apps, so `editor` counts for less than `hexadecimal`. The word scores are then combined so that matching more words scores higher. The description ranker ignores short and filler words. The keyword ranker ignores only filler words, matches short words exactly, and scales its score by the share of query words that matched. The description ranker has a low weight because the semantic and keyword rankers mostly cover what it finds.
 - **Launch history**: Suggests the apps you launched for this query before, or for a query that starts the same way (typing `fi` after launching Firefox from `fire`). The score grows with the number of times you picked the app and with how much of the earlier query you have typed. This ranker also provides the usage boost described below.
 
