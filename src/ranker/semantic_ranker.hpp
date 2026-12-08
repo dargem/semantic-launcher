@@ -24,6 +24,6 @@ private:
     Embedder m_embedder;
     unum::usearch::index_dense_t m_vector_db;
 
-    // description -> embedding, so rebuilding after re-aggregation only embeds new descriptions
+    // Embedded text -> embedding, so rebuilding after re-aggregation only embeds new texts
     std::unordered_map<std::string, std::vector<float>> m_embedding_cache;
 };

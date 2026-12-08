@@ -26,7 +26,7 @@ LaunchHistory::LaunchHistory(std::filesystem::path path) : m_path(std::move(path
 std::filesystem::path LaunchHistory::default_path()
 {
     const QString state = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation);
-    return std::filesystem::path(state.toStdString()) / "semantic-launcher" / "history.json";
+    return std::filesystem::path(state.toStdString()) / "hunch" / "history.json";
 }
 
 std::string LaunchHistory::normalize(std::string_view query)

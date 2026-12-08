@@ -29,7 +29,7 @@ inline static const std::string MODEL_NAME = "model.gguf";
 
 inline std::string resolve_model_path(const std::string& name = MODEL_NAME)
 {
-    if (const char* env = std::getenv("SEMANTIC_LAUNCHER_MODEL_PATH"))
+    if (const char* env = std::getenv("HUNCH_MODEL_PATH"))
     {
         if (std::filesystem::exists(env)) return env;
     }
@@ -46,19 +46,19 @@ inline std::string resolve_model_path(const std::string& name = MODEL_NAME)
         std::filesystem::path bin_dir = app_dir.toStdString();
         search_dirs.push_back(bin_dir / "models");
         search_dirs.push_back(bin_dir / ".." / "models");
-        search_dirs.push_back(bin_dir / ".." / "share" / "semantic-launcher" / "models");
+        search_dirs.push_back(bin_dir / ".." / "share" / "hunch" / "models");
     }
 
-    // Standard system & user data locations (e.g. ~/.local/share/semantic-launcher/models,
-    // /usr/share/semantic-launcher/models)
+    // Standard system & user data locations (e.g. ~/.local/share/hunch/models,
+    // /usr/share/hunch/models)
     for (const auto& loc : QStandardPaths::standardLocations(QStandardPaths::AppDataLocation))
     {
         search_dirs.push_back(std::filesystem::path(loc.toStdString()) / "models");
         search_dirs.push_back(std::filesystem::path(loc.toStdString()));
     }
 
-    search_dirs.push_back(std::filesystem::path("/usr/local/share/semantic-launcher/models"));
-    search_dirs.push_back(std::filesystem::path("/usr/share/semantic-launcher/models"));
+    search_dirs.push_back(std::filesystem::path("/usr/local/share/hunch/models"));
+    search_dirs.push_back(std::filesystem::path("/usr/share/hunch/models"));
 
     for (const auto& dir : search_dirs)
     {

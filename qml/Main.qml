@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
-import SemanticLauncher
+import Hunch
 
 // The layer-shell surface is a fixed-size transparent window; only the panel inside it
 // animates. Resizing a Wayland surface every animation frame needs a compositor round
@@ -16,7 +16,7 @@ Window {
     height: Math.max(480, Screen.height - 200)
     visible: false
     color: "transparent"
-    title: "semantic-launcher"
+    title: "hunch"
     flags: Qt.FramelessWindowHint
 
     readonly property rect inputRegion: Qt.rect(panel.x, panel.y, panel.width, panel.height)

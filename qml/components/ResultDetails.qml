@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 // Launch details and per-ranker score breakdown shown when a result is expanded
 Column {

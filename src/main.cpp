@@ -105,7 +105,7 @@ static int run_test_mode(int argc, char* argv[])
     try
     {
         QCoreApplication app(argc, argv);
-        QCoreApplication::setApplicationName("semantic-launcher");
+        QCoreApplication::setApplicationName("hunch");
         return run_evaluation(queries_path.value_or(default_queries_path()));
     }
     catch (const std::exception& e)
@@ -148,7 +148,7 @@ int main(int argc, char* argv[])
             std::cout << response.toStdString() << "\n";
             return 0;
         }
-        std::cerr << "semantic-launcher: daemon is not running.\n"
+        std::cerr << "hunch: daemon is not running.\n"
                   << "Hint: Start it with '" << argv[0] << " --daemon'\n";
         return 1;
     }
@@ -175,7 +175,7 @@ int main(int argc, char* argv[])
         qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 
         QGuiApplication app(argc, argv);
-        QGuiApplication::setApplicationName("semantic-launcher");
+        QGuiApplication::setApplicationName("hunch");
         QGuiApplication::setQuitOnLastWindowClosed(false);
 
         // Claim the socket before the slow part of startup, so a command sent meanwhile reaches this instance
@@ -199,7 +199,7 @@ int main(int argc, char* argv[])
 
         QQmlApplicationEngine engine;
         engine.rootContext()->setContextProperty("searchEngine", &search_engine);
-        engine.loadFromModule("SemanticLauncher", "Main");
+        engine.loadFromModule("Hunch", "Main");
 
         if (engine.rootObjects().isEmpty()) return -1;
 
@@ -216,7 +216,7 @@ int main(int argc, char* argv[])
         layer_shell->setDesiredSize(window->size());
         layer_shell->setExclusiveZone(0);
         layer_shell->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
-        layer_shell->setScope(QStringLiteral("semantic-launcher"));
+        layer_shell->setScope(QStringLiteral("hunch"));
         layer_shell->setWantsToBeOnActiveScreen(true);
         layer_shell->setActivateOnShow(true);
 

@@ -1,5 +1,5 @@
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 // Fused score pill, red (0) through yellow to green (1)
 Rectangle {

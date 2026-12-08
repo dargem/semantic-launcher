@@ -51,4 +51,4 @@ jobs:
 
       - name: Compile
         run: |
-          cmake --build build --target semantic-launcher
+          cmake --build build --target hunch

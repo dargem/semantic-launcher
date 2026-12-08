@@ -1,5 +1,5 @@
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 // Animates its height between 0 and its content's implicit height.
 // Heights are rounded so children never sit on fractional pixels mid-animation.

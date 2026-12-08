@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.impl
-import SemanticLauncher
+import Hunch
 
 // Icon from an absolute path or an icon-theme name, with a text fallback.
 // IconImage is what Button uses internally; using it directly avoids a Button eating clicks.

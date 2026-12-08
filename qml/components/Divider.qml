@@ -1,5 +1,5 @@
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 Rectangle {
     width: parent ? parent.width : 0

@@ -1,7 +1,7 @@
 # 3.28 for FetchContent_Declare(EXCLUDE_FROM_ALL)
 cmake_minimum_required(VERSION 3.28)
 
-project(semantic-launcher VERSION 0.1.0 LANGUAGES CXX)
+project(hunch VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -45,7 +45,7 @@ qt_standard_project_setup()
 qt_policy(SET QTP0001 NEW)
 qt_policy(SET QTP0004 NEW)
 
-qt_add_executable(semantic-launcher
+qt_add_executable(hunch
     src/main.cpp
     src/engine/search_engine.cpp
     src/engine/defaults.cpp
@@ -71,19 +71,19 @@ qt_add_executable(semantic-launcher
 )
 
 # The model is optional at build time: it can also be installed separately or pointed to at runtime
-# (see configs::resolve_model_path). When present it's copied next to the binary so ./build/semantic-launcher works.
-set(SEMANTIC_LAUNCHER_MODEL ${CMAKE_CURRENT_SOURCE_DIR}/models/model.gguf)
-if(EXISTS ${SEMANTIC_LAUNCHER_MODEL})
-    file(COPY ${SEMANTIC_LAUNCHER_MODEL} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/models)
+# (see configs::resolve_model_path). When present it's copied next to the binary so ./build/hunch works.
+set(HUNCH_MODEL ${CMAKE_CURRENT_SOURCE_DIR}/models/model.gguf)
+if(EXISTS ${HUNCH_MODEL})
+    file(COPY ${HUNCH_MODEL} DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/models)
 else()
     message(WARNING "No embedding model at models/model.gguf: the launcher will look for one at runtime "
-                    "(see README, or set SEMANTIC_LAUNCHER_MODEL_PATH).")
+                    "(see README, or set HUNCH_MODEL_PATH).")
 endif()
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
-qt_add_qml_module(semantic-launcher
-    URI SemanticLauncher
+qt_add_qml_module(hunch
+    URI Hunch
     VERSION 1.0
     QML_FILES
         qml/Main.qml
@@ -100,7 +100,7 @@ qt_add_qml_module(semantic-launcher
         qml/components/SettingsPanel.qml
 )
 
-target_link_libraries(semantic-launcher
+target_link_libraries(hunch
     PRIVATE Qt6::Quick
     PRIVATE Qt6::Network
     PRIVATE LayerShellQt::Interface
@@ -110,8 +110,8 @@ target_link_libraries(semantic-launcher
 )
 
 include(GNUInstallDirs)
-install(TARGETS semantic-launcher)
-# resolve_model_path() looks in <bin>/../share/semantic-launcher/models
-if(EXISTS ${SEMANTIC_LAUNCHER_MODEL})
-    install(FILES ${SEMANTIC_LAUNCHER_MODEL} DESTINATION ${CMAKE_INSTALL_DATADIR}/semantic-launcher/models)
+install(TARGETS hunch)
+# resolve_model_path() looks in <bin>/../share/hunch/models
+if(EXISTS ${HUNCH_MODEL})
+    install(FILES ${HUNCH_MODEL} DESTINATION ${CMAKE_INSTALL_DATADIR}/hunch/models)
 endif()

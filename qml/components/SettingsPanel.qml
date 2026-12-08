@@ -1,6 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 // Ranker and aggregator switches. Emits refocusRequested before every toggle because the
 // backend call rebuilds the Repeater delegates, destroying the toggle that had focus.

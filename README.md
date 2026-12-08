@@ -1,4 +1,4 @@
-# Semantic Launcher
+# Hunch
 
 A Wayland-native application launcher for Linux (primarily Arch Linux). It combines fuzzy name matching, keyword and description matching, and semantic vector search, so you can find an app by its name, a typo of its name, or what it does. It also learns from what you launch.
 
@@ -42,8 +42,8 @@ sudo pacman -S --needed base-devel git cmake ninja qt6-base qt6-declarative laye
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/dargem/semantic-launcher.git
-cd semantic-launcher
+git clone https://github.com/dargem/hunch.git
+cd hunch
 ```
 
 ### 2. Download an embedding model
@@ -56,7 +56,7 @@ mkdir -p models
 wget -O models/model.gguf https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/bge-small-en-v1.5-f16.gguf
 ```
 
-At startup the model is looked up in `$SEMANTIC_LAUNCHER_MODEL_PATH` (a file path), then in `models/` next to the working directory or the binary, then in `~/.local/share/semantic-launcher/models`, `/usr/local/share/semantic-launcher/models` and `/usr/share/semantic-launcher/models`.
+At startup the model is looked up in `$HUNCH_MODEL_PATH` (a file path), then in `models/` next to the working directory or the binary, then in `~/.local/share/hunch/models`, `/usr/local/share/hunch/models` and `/usr/share/hunch/models`.
 
 If you use a different model, you may need to recalibrate `SEMANTIC_SIMILARITY_FLOOR` and `SEMANTIC_SIMILARITY_CEILING` in `src/configs.hpp` (see [Configuration](#configuration)).
 
@@ -64,10 +64,10 @@ If you use a different model, you may need to recalibrate `SEMANTIC_SIMILARITY_F
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target semantic-launcher
+cmake --build build --target hunch
 ```
 
-If `models/model.gguf` exists, it is copied into the build directory at configure time, so `./build/semantic-launcher` works straight away. Without it the build still succeeds and the launcher looks for the model at runtime.
+If `models/model.gguf` exists, it is copied into the build directory at configure time, so `./build/hunch` works straight away. Without it the build still succeeds and the launcher looks for the model at runtime.
 
 ### 4. Install (optional)
 
@@ -75,7 +75,7 @@ If `models/model.gguf` exists, it is copied into the build directory at configur
 sudo cmake --install build
 ```
 
-This installs the binary and, if present, copies `models/model.gguf` to `<prefix>/share/semantic-launcher/models`, where the launcher finds it.
+This installs the binary and, if present, copies `models/model.gguf` to `<prefix>/share/hunch/models`, where the launcher finds it.
 
 ## Usage
 
@@ -93,7 +93,7 @@ Click the settings wheel to turn rankers and sources on or off, and hover a resu
 ### Standalone mode
 
 ```bash
-./build/semantic-launcher
+./build/hunch
 ```
 
 If a daemon is already running, this toggles it instead of starting a second instance.
@@ -102,13 +102,13 @@ If a daemon is already running, this toggles it instead of starting a second ins
 
 The daemon loads the model and indexes everything once on startup. After that, toggling the launcher is instant.
 
-- `semantic-launcher --daemon` (or `-d`): Start the daemon with the UI hidden.
-- `semantic-launcher --toggle` (or `-t`): Toggle the UI. Running `semantic-launcher` with no flags does the same when a daemon is running.
-- `semantic-launcher --show`: Show the UI.
-- `semantic-launcher --hide`: Hide the UI.
-- `semantic-launcher --status` (or `-s`): Check whether the daemon is running.
-- `semantic-launcher --quit` (or `-q`): Stop the daemon.
-- `pkill -USR1 semantic-launcher`: Toggle the UI with a signal.
+- `hunch --daemon` (or `-d`): Start the daemon with the UI hidden.
+- `hunch --toggle` (or `-t`): Toggle the UI. Running `hunch` with no flags does the same when a daemon is running.
+- `hunch --show`: Show the UI.
+- `hunch --hide`: Hide the UI.
+- `hunch --status` (or `-s`): Check whether the daemon is running.
+- `hunch --quit` (or `-q`): Stop the daemon.
+- `pkill -USR1 hunch`: Toggle the UI with a signal.
 
 Commands sent while the daemon is still starting up are queued and run once it is ready.
 
@@ -118,16 +118,16 @@ Add the following to your `hyprland.lua` to start the daemon with Hyprland and b
 
 ```lua
 -- Keybinding to toggle the launcher
-hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("semantic-launcher --toggle"))
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("hunch --toggle"))
 
 -- Have Hyprland launch the daemon on startup
 hl.on("hyprland.start", function()
-    hl.exec_cmd("semantic-launcher --daemon")
+    hl.exec_cmd("hunch --daemon")
 end)
 
 -- (Optional) Layer rules for blur and smooth animations
 hl.layer_rule({
-    match = { namespace = "semantic-launcher" },
+    match = { namespace = "hunch" },
     blur = true,
     ignore_alpha = 0.5,
     animation = "popin 80%",
@@ -136,7 +136,7 @@ hl.layer_rule({
 
 ### Launch history
 
-Launches are saved to `$XDG_STATE_HOME/semantic-launcher/history.json` (usually `~/.local/state/semantic-launcher/history.json`). Delete the file to reset what the launcher has learned. You can also turn the history ranker off in the settings panel.
+Launches are saved to `$XDG_STATE_HOME/hunch/history.json` (usually `~/.local/state/hunch/history.json`). Delete the file to reset what the launcher has learned. You can also turn the history ranker off in the settings panel.
 
 ## Configuration
 
@@ -155,7 +155,7 @@ All settings are compile-time constants in `src/configs.hpp`. Rebuild after chan
 ## Measuring search quality
 
 ```bash
-./build/semantic-launcher --test [FILE]
+./build/hunch --test [FILE]
 ```
 
 This runs labelled queries (default: `eval/queries.tsv`) through the search, without the UI or launch history. It prints nDCG@7, top-1 accuracy and MRR for each query type, first with the default sources and then with every available source turned on. `eval/sample.tsv` contains the format and more information. `eval/queries.tsv` is not provided since it is labelled for applications on my own machine, the sample can be used as a starting point. Run it before / after changing weights / rankers for testing.

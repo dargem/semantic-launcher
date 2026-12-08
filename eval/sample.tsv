@@ -1,4 +1,4 @@
-# Labelled queries for `semantic-launcher --test`. One query per line, tab separated:
+# Labelled queries for `hunch --test`. One query per line, tab separated:
 #   <query type> <TAB> <query> <TAB> <app name> <TAB> <grade> [<TAB> <app name> <TAB> <grade> ...]
 # Grades: 3 = the app the query is after, 2 = also a good answer, 1 = acceptable. App names must match the
 # launcher's item names exactly; labels for apps that aren't installed are ignored.

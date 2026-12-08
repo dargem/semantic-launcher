@@ -25,13 +25,13 @@ void SemanticRanker::build_index(const std::vector<File>& files)
     {
         const File& file = files[i];
 
-        if (file.m_description.empty()) { continue; }
+        // An app entry with no description falls back to its name, which still says something for names like
+        // "Disk Usage Analyzer". Bare commands don't: names like "btfdiff" only make noise in the results.
+        const std::string& text = file.m_description.empty() && !file.m_command_line ? file.m_name : file.m_description;
+        if (text.empty()) { continue; }
 
-        auto it = m_embedding_cache.find(file.m_description);
-        if (it == m_embedding_cache.end())
-        {
-            it = m_embedding_cache.emplace(file.m_description, m_embedder.embed(file.m_description)).first;
-        }
+        auto it = m_embedding_cache.find(text);
+        if (it == m_embedding_cache.end()) { it = m_embedding_cache.emplace(text, m_embedder.embed(text)).first; }
         if (it->second.empty()) { continue; } // Embedding failed
         m_vector_db.add(i, it->second.data());
     }

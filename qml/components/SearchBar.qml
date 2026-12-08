@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import SemanticLauncher
+import Hunch
 
 // Query field plus the settings wheel
 Item {

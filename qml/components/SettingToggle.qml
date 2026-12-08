@@ -1,5 +1,5 @@
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 // A labelled on/off switch row used by the settings panel
 Item {

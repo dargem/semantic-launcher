@@ -1,12 +1,12 @@
 # Maintainer: Tristan Dyson <tristanxdyson@gmail.com>
 
-pkgname=semantic-launcher-git
-_pkgname=semantic-launcher
+pkgname=hunch-git
+_pkgname=hunch
 pkgver=0.1.0.r80.g15db16b
 pkgrel=1
 pkgdesc="Wayland app launcher combining fuzzy matching with local semantic search"
 arch=('x86_64' 'aarch64')
-url="https://github.com/dargem/semantic-launcher"
+url="https://github.com/dargem/hunch"
 license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'layer-shell-qt' 'man-db' 'gcc-libs' 'glibc')
 makedepends=('git' 'cmake' 'ninja')
@@ -53,7 +53,7 @@ build() {
         -DFETCHCONTENT_SOURCE_DIR_RAPIDFUZZ="$srcdir/rapidfuzz-cpp-$_rapidfuzz" \
         -DLLAMA_BUILD_NUMBER="${_llama#b}" \
         -Wno-dev
-    cmake --build build --target semantic-launcher
+    cmake --build build --target hunch
 }
 
 package() {

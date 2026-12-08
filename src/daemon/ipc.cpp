@@ -49,7 +49,7 @@ QString command_to_string(Command cmd)
 QString socket_path()
 {
     QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    return (dir.isEmpty() ? QDir::tempPath() : dir) + "/semantic-launcher.sock";
+    return (dir.isEmpty() ? QDir::tempPath() : dir) + "/hunch.sock";
 }
 
 bool send_command(Command command, QString* response, int timeout_ms)
@@ -90,7 +90,7 @@ bool Server::listen()
     QString ping_resp;
     if (send_command(Command::PING, &ping_resp, 300))
     {
-        std::cerr << "Another instance of semantic-launcher is already running.\n";
+        std::cerr << "Another instance of hunch is already running.\n";
         return false;
     }
 

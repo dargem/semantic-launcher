@@ -19,7 +19,7 @@ public:
     // Loads path if it exists, and saves to it after every record()
     explicit LaunchHistory(std::filesystem::path path);
 
-    // $XDG_STATE_HOME/semantic-launcher/history.json
+    // $XDG_STATE_HOME/hunch/history.json
     static std::filesystem::path default_path();
 
     // Lowercased, trimmed, with runs of whitespace collapsed to one space

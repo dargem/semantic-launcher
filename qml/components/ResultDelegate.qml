@@ -1,5 +1,5 @@
 import QtQuick
-import SemanticLauncher
+import Hunch
 
 // One search result row. Hovering the info sign expands it to show ResultDetails; it stays
 // expanded until the cursor leaves the row, so the details can be read and the list scrolled

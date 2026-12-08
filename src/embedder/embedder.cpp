@@ -11,8 +11,8 @@ Embedder::Embedder(const std::string& model_path)
     if (!std::filesystem::exists(model_path))
     {
         throw std::runtime_error("Embedding model file not found: " + model_path +
-                                 "\nPlease ensure model.gguf exists in ~/.local/share/semantic-launcher/models/, "
-                                 "/usr/share/semantic-launcher/models/, or set SEMANTIC_LAUNCHER_MODEL_PATH.");
+                                 "\nPlease ensure model.gguf exists in ~/.local/share/hunch/models/, "
+                                 "/usr/share/hunch/models/, or set HUNCH_MODEL_PATH.");
     }
 
     llama_backend_init();

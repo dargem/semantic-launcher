@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import SemanticLauncher
+import Hunch
 
 // Shown while indexing (at startup, or after a source is toggled); results stay frozen until it finishes
 Collapsible {
