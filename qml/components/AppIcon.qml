@@ -10,7 +10,8 @@ Item {
     property bool terminal: false
     property bool calculator: false
     readonly property bool isPath: icon.startsWith("/") || icon.startsWith("file://")
-    readonly property bool loaded: iconLoader.item !== null && iconLoader.item.status === Image.Ready
+    // Not status === Image.Ready: icons found by theme name are painted without a source, so their status stays Null.
+    readonly property bool loaded: iconLoader.item !== null && iconLoader.item.paintedWidth > 0
 
     implicitWidth: 40
     implicitHeight: 40
