@@ -184,7 +184,7 @@ Each query is sent to several independent rankers. Each one returns its best can
 
 ## Caveats
 
-The launcher works on any machine that meets the prerequisites, but it was built for Arch so the only package manager based aggregator is Pacman. PRs adding other package managers are welcome.
+The launcher works on any machine that meets the prerequisites, but it was built for Arch so the only package manager based aggregator is Pacman. PRs adding other package managers are welcome. Idle effectively private (unique to this process) memory usage is effectively ~85 MB. A decent portion of this is from the 37MB model which is readonly so it can get dropped without swapping under memory pressure. RSS is ~150MB and the rest of the usage is from shared libraries like Qt and libc which other programs use too.
 
 ## License
 
