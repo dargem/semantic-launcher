@@ -4,6 +4,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlProperty>
+#include <QQuickWindow>
 #include <QRegion>
 #include <QSocketNotifier>
 #include <QTimer>
@@ -173,6 +174,14 @@ int main(int argc, char* argv[])
 
         qputenv("QT_QPA_PLATFORM", "wayland");
         qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
+
+        // Software rendering: a small launcher draws fine on the CPU, and the GL drivers it avoids loading would
+        // otherwise stay resident in the daemon (~85 MB RSS, ~19 MB private after the first show). Showing is also
+        // faster without a GL context to create. QT_QUICK_BACKEND still overrides it.
+        if (!qEnvironmentVariableIsSet("QT_QUICK_BACKEND"))
+        {
+            QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
+        }
 
         QGuiApplication app(argc, argv);
         QGuiApplication::setApplicationName("hunch");
