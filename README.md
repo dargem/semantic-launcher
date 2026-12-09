@@ -53,8 +53,8 @@ Place a GGUF embedding model at `models/model.gguf`:
 
 ```bash
 mkdir -p models
-# bge-small-en-v1.5 (f16, 67 MB, MIT licensed): the model the defaults were tuned on
-wget -O models/model.gguf https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/bge-small-en-v1.5-f16.gguf
+# bge-small-en-v1.5 (q8_0, 37 MB, MIT licensed): the model the defaults were tuned on.
+wget -O models/model.gguf https://huggingface.co/CompendiumLabs/bge-small-en-v1.5-gguf/resolve/main/bge-small-en-v1.5-q8_0.gguf
 ```
 
 At startup the model is looked up in `$HUNCH_MODEL_PATH` (a file path), then in `models/` next to the working directory or the binary, then in `~/.local/share/hunch/models`, `/usr/local/share/hunch/models` and `/usr/share/hunch/models`.
