@@ -4,22 +4,24 @@ import QtQuick.Window
 import QtQuick.Controls
 import Hunch
 
-// The layer-shell surface is a fixed-size transparent window; only the panel inside it
-// animates. Resizing a Wayland surface every animation frame needs a compositor round
-// trip per frame, which is what made the old Behavior-on-Window-height jitter and
-// occasionally settle on a stale size. Clicks outside the panel pass through via
-// inputRegion, which main.cpp applies as the window mask.
+// The layer-shell surface is a transparent window covering the whole screen; only the panel
+// inside it animates. Resizing a Wayland surface every animation frame needs a compositor
+// round trip per frame, which is what made the old Behavior-on-Window-height jitter and
+// occasionally settle on a stale size. Covering the screen also lets a click anywhere
+// outside the panel close the launcher.
 Window {
     id: root
-    width: 700
-    // The panel never grows past this; anything taller scrolls below the search bar
-    height: Math.max(480, Screen.height - 200)
+    // The compositor sizes the surface to the output (main.cpp anchors every edge)
+    width: Screen.width
+    height: Screen.height
     visible: false
     color: "transparent"
     title: "hunch"
     flags: Qt.FramelessWindowHint
 
-    readonly property rect inputRegion: Qt.rect(panel.x, panel.y, panel.width, panel.height)
+    readonly property int panelTop: 100
+    // The panel never grows past this; anything taller scrolls below the search bar
+    readonly property real panelMaxHeight: Math.max(480, height - 2 * panelTop)
 
     property bool settingsOpen: false
     property int currentIndex: 0
@@ -100,16 +102,28 @@ Window {
         root.hide()
     }
 
+    // Clicking anywhere outside the panel closes the launcher, like the hotkey
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        onPressed: function(mouse) {
+            const p = mapToItem(panel, mouse.x, mouse.y)
+            if (!panel.contains(p)) root.hide()
+        }
+    }
+
     Rectangle {
         id: panel
-        width: parent.width
+        width: 700
+        x: Math.round((root.width - width) / 2)
+        y: root.panelTop
         radius: 20
         color: Theme.background
         border.color: Theme.border
         border.width: 1
         clip: true
 
-        readonly property real targetHeight: Math.min(root.height, contentColumn.implicitHeight + 2 * contentColumn.anchors.margins)
+        readonly property real targetHeight: Math.min(root.panelMaxHeight, contentColumn.implicitHeight + 2 * contentColumn.anchors.margins)
         property real animatedHeight: targetHeight
         Behavior on animatedHeight {
             enabled: root.visible && root.animatePanel
@@ -145,7 +159,7 @@ Window {
             Flickable {
                 id: scroller
                 width: parent.width
-                height: Math.min(contentHeight, root.height - 2 * contentColumn.anchors.margins
+                height: Math.min(contentHeight, root.panelMaxHeight - 2 * contentColumn.anchors.margins
                                  - searchBar.height - contentColumn.spacing)
                 contentWidth: width
                 contentHeight: scrollContent.implicitHeight

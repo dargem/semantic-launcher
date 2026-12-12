@@ -3,11 +3,8 @@
 #include <QProcessEnvironment>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QQmlProperty>
 #include <QQuickWindow>
-#include <QRegion>
 #include <QSocketNotifier>
-#include <QTimer>
 #include <QWindow>
 #include <QtCore/qglobal.h>
 
@@ -219,91 +216,29 @@ int main(int argc, char* argv[])
 
         auto* layer_shell = LayerShellQt::Window::get(window);
         layer_shell->setLayer(LayerShellQt::Window::LayerOverlay);
-        layer_shell->setAnchors(LayerShellQt::Window::AnchorTop);
-        layer_shell->setMargins(QMargins(0, 100, 0, 0));
-        layer_shell->setExclusiveEdge(LayerShellQt::Window::AnchorTop);
-        layer_shell->setDesiredSize(window->size());
+        // Cover the whole output (size 0 = stretch between the anchors) so clicks outside the panel
+        // reach the launcher and close it; the panel itself is positioned in QML.
+        layer_shell->setAnchors(
+            LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorBottom |
+                                          LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight));
+        layer_shell->setDesiredSize(QSize(0, 0));
         layer_shell->setExclusiveZone(0);
         layer_shell->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
         layer_shell->setScope(QStringLiteral("hunch"));
         layer_shell->setWantsToBeOnActiveScreen(true);
         layer_shell->setActivateOnShow(true);
 
-        QObject::connect(window,
-                         &QWindow::widthChanged,
-                         window,
-                         [window, layer_shell]() { layer_shell->setDesiredSize(window->size()); });
-        QObject::connect(window,
-                         &QWindow::heightChanged,
-                         window,
-                         [window, layer_shell]() { layer_shell->setDesiredSize(window->size()); });
-
-        // The surface stays a fixed size and only the panel inside animates; mask input to the panel
-        // so clicks on the transparent remainder reach whatever is underneath. The zero-interval
-        // timer coalesces the per-frame region updates of an animation into one per event loop pass.
-        QQmlProperty input_region(window, "inputRegion");
-        auto* mask_timer = new QTimer(window);
-        mask_timer->setSingleShot(true);
-        mask_timer->setInterval(0);
-        QObject::connect(mask_timer,
-                         &QTimer::timeout,
-                         window,
-                         [window, input_region]()
-                         { window->setMask(QRegion(input_region.read().toRectF().toAlignedRect())); });
-        input_region.connectNotifySignal(mask_timer, SLOT(start()));
-        // The Wayland surface only exists while mapped, so reapply the mask on every show
-        QObject::connect(window, &QWindow::visibleChanged, mask_timer, qOverload<>(&QTimer::start));
-        mask_timer->start();
-
-        // Once the window gains focus after being mapped in Exclusive mode,
-        // drop interactivity to OnDemand so users can click away to other apps.
-        QObject::connect(window,
-                         &QWindow::activeChanged,
-                         window,
-                         [window, layer_shell]()
-                         {
-                             if (window->isActive())
-                             {
-                                 QTimer::singleShot(0,
-                                                    window,
-                                                    [window, layer_shell]()
-                                                    {
-                                                        if (window->isVisible() && window->isActive())
-                                                        {
-                                                            layer_shell->setKeyboardInteractivity(
-                                                                LayerShellQt::Window::KeyboardInteractivityOnDemand);
-                                                        }
-                                                    });
-                             }
-                         });
-
+        // Exclusive keyboard interactivity for as long as the launcher is mapped: it takes all
+        // keyboard input until hidden, so typing can't leak into other apps.
         auto show_launcher = [window, layer_shell]()
         {
-            layer_shell->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
             layer_shell->setWantsToBeOnActiveScreen(true);
             window->show();
             window->raise();
             window->requestActivate();
-            if (window->isActive())
-            {
-                QTimer::singleShot(50,
-                                   window,
-                                   [window, layer_shell]()
-                                   {
-                                       if (window->isVisible() && window->isActive())
-                                       {
-                                           layer_shell->setKeyboardInteractivity(
-                                               LayerShellQt::Window::KeyboardInteractivityOnDemand);
-                                       }
-                                   });
-            }
         };
 
-        auto hide_launcher = [window, layer_shell]()
-        {
-            window->hide();
-            layer_shell->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityExclusive);
-        };
+        auto hide_launcher = [window]() { window->hide(); };
 
         auto toggle_launcher = [&]()
         {
