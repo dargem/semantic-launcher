@@ -108,7 +108,7 @@ Rectangle {
             spacing: 8
 
             // A calculation has no ranking to show
-            ScoreBadge {
+            ScoreMeter {
                 score: row.score
                 visible: !row.isCalculator
             }
@@ -157,6 +157,7 @@ Rectangle {
         icon: row.icon
         terminal: row.isTerminal
         breakdown: row.breakdown
+        score: row.score
         flags: row.flags
         defaultArgs: row.defaultArgs
         onArgToggled: function(arg, removed) { searchEngine.setArgRemoved(row.index, arg, removed) }

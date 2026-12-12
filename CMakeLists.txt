@@ -90,7 +90,7 @@ qt_add_qml_module(hunch
         qml/components/Divider.qml
         qml/components/ResultDelegate.qml
         qml/components/ResultDetails.qml
-        qml/components/ScoreBadge.qml
+        qml/components/ScoreMeter.qml
         qml/components/SearchBar.qml
         qml/components/SettingToggle.qml
         qml/components/SettingsPanel.qml

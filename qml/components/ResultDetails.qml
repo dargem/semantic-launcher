@@ -10,6 +10,8 @@ Column {
     property string icon
     property bool terminal: false
     property var breakdown: []
+    // Fused score, which the ranker contributions below add up to
+    property real score: 0
     // Extra launch flags the user added, saved by the engine
     property string flags
     // The app's own arguments as [{ arg, removed }]; clicking one leaves it out of the launch command or puts it back
@@ -178,7 +180,7 @@ Column {
     Item { width: 1; height: 4 }
 
     Text {
-        text: "Ranker breakdown"
+        text: "Ranker breakdown, score " + (details.score * 100).toFixed(1) + "%"
         color: Theme.textDim
         font.pixelSize: 12
     }
