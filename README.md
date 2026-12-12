@@ -1,6 +1,6 @@
-<img width="560" height="531" alt="hunch-demo-github" src="https://github.com/user-attachments/assets/bb034279-cd33-4647-b72f-d52353f7c96a" />
-
 # Hunch
+
+<img width="560" height="531" alt="hunch-demo-github" src="https://github.com/user-attachments/assets/bb034279-cd33-4647-b72f-d52353f7c96a" />
 
 A Wayland-native application launcher for Linux (primarily Arch Linux). It combines fuzzy name matching, keyword and description matching, and semantic vector search, so you can find an app by its name, a typo of its name, or what it does. It also learns from what you launch.
 
