@@ -1,5 +1,6 @@
 #pragma once
 #include "src/data/database.hpp"
+#include "src/data/launch_flags.hpp"
 #include "src/data/launch_history.hpp"
 #include "src/data/result.hpp"
 #include "src/launcher/launcher.hpp"
@@ -25,15 +26,22 @@ public:
         IsTerminalRole,
         ArgsRole,
         BreakdownRole,
-        IsCalculatorRole
+        IsCalculatorRole,
+        FlagsRole,
+        DefaultArgsRole
     };
     // NOLINTEND(readability-identifier-naming)
+
+    // flags: the user's extra launch flags shown per row; must outlive the model
+    explicit SearchResultModel(const LaunchFlags& flags) : m_flags(flags) {}
 
     int rowCount(const QModelIndex& = QModelIndex()) const override { return m_results.size(); }
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
     void set_results(const QList<Result>& results);
+    // Re-reads the launch changes of the rows showing app
+    void flags_changed(const std::string& app);
 
     Result get_result(int index) const
     {
@@ -42,6 +50,7 @@ public:
     }
 
 private:
+    const LaunchFlags& m_flags;
     QList<Result> m_results;
 };
 
@@ -61,6 +70,10 @@ public:
 
     Q_INVOKABLE void search(const QString& query); // gets called from QML on every keystroke
     Q_INVOKABLE void launch(int index);            // gets called on Enter / click; copies a calculator result
+    // Saves extra flags appended to the launch command of the app at index, kept across restarts. Empty clears them.
+    Q_INVOKABLE void setFlags(int index, const QString& flags);
+    // Leaves one of the app's own arguments out of its launch command, or puts it back; kept across restarts
+    Q_INVOKABLE void setArgRemoved(int index, const QString& arg, bool removed);
 
     // Re-runs the last query immediately
     Q_INVOKABLE void setRankerEnabled(int index, bool enabled);
@@ -83,6 +96,7 @@ private:
     // Re-aggregates the database on m_worker, then re-runs the last query
     void start_reaggregation();
 
+    LaunchFlags m_flags; // Before m_model, which reads it
     SearchResultModel m_model;
     std::shared_ptr<LaunchHistory> m_history; // Before m_database, whose history ranker reads it
     Database m_database;

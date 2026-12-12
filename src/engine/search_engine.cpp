@@ -17,7 +17,8 @@
 
 SearchEngine::SearchEngine(Launcher launcher, QObject* parent)
     : QObject(parent),
-      m_model(),
+      m_flags(LaunchFlags::default_path()),
+      m_model(m_flags),
       m_history(std::make_shared<LaunchHistory>(LaunchHistory::default_path())),
       m_database(make_default_rankers(m_history), make_default_aggregators()),
       m_launcher(launcher)
@@ -98,11 +99,25 @@ QVariant SearchResultModel::data(const QModelIndex& index, int role) const
     case DescriptionRole: return QString::fromStdString(e.m_file.m_description);
     case IsTerminalRole: return e.m_file.m_launch_type == LaunchType::TERMINAL;
     case IsCalculatorRole: return e.m_kind == ResultKind::CALCULATOR;
+    case FlagsRole:
+        return e.m_kind == ResultKind::APP ? QString::fromStdString(m_flags.get(e.m_file.m_name)) : QString();
+    case DefaultArgsRole:
+    {
+        // The app's own arguments, each with whether the user left it out
+        QVariantList list;
+        if (e.m_kind != ResultKind::APP) { return list; }
+        for (const auto& arg : e.m_file.m_args)
+        {
+            list.append(QVariantMap{{"arg", QString::fromStdString(arg)},
+                                    {"removed", m_flags.is_removed(e.m_file.m_name, arg)}});
+        }
+        return list;
+    }
     case ArgsRole:
     {
-        // Display only: quote arguments containing spaces so the split stays visible
+        // The arguments it launches with. Display only: quote arguments containing spaces so the split stays visible
         QStringList args;
-        for (const auto& arg : e.m_file.m_args)
+        for (const auto& arg : m_flags.apply(e.m_file.m_name, e.m_file.m_args))
         {
             const QString q = QString::fromStdString(arg);
             args.push_back(q.contains(' ') || q.isEmpty() ? '"' + q + '"' : q);
@@ -140,7 +155,9 @@ QHash<int, QByteArray> SearchResultModel::roleNames() const
             {IsTerminalRole, "isTerminal"},
             {ArgsRole, "args"},
             {BreakdownRole, "breakdown"},
-            {IsCalculatorRole, "isCalculator"}};
+            {IsCalculatorRole, "isCalculator"},
+            {FlagsRole, "flags"},
+            {DefaultArgsRole, "defaultArgs"}};
 }
 
 void SearchResultModel::set_results(const QList<Result>& results)
@@ -170,6 +187,17 @@ void SearchResultModel::set_results(const QList<Result>& results)
         beginInsertRows(QModelIndex(), old_size, new_size - 1);
         for (size_t i = old_size; i < new_size; ++i) { m_results.append(results[i]); }
         endInsertRows();
+    }
+}
+
+void SearchResultModel::flags_changed(const std::string& app)
+{
+    for (qsizetype row = 0; row < m_results.size(); ++row)
+    {
+        if (m_results[row].m_kind == ResultKind::APP && m_results[row].m_file.m_name == app)
+        {
+            emit dataChanged(index(row), index(row), {FlagsRole, ArgsRole, DefaultArgsRole});
+        }
     }
 }
 
@@ -231,7 +259,25 @@ Q_INVOKABLE void SearchEngine::launch(int index)
     }
     if (result.m_file.m_executable.empty()) { return; }
 
+    // Without the arguments the user removed, and with their flags after the app's own
+    result.m_file.m_args = m_flags.apply(result.m_file.m_name, result.m_file.m_args);
     m_launcher.launch(result.m_file);
     // Remembered for next time; results now on screen keep their scores until the next search
     m_history->record(m_last_query.toStdString(), result.m_file.m_name);
+}
+
+Q_INVOKABLE void SearchEngine::setFlags(int index, const QString& flags)
+{
+    const Result result = m_model.get_result(index);
+    if (result.m_kind != ResultKind::APP || result.m_file.m_name.empty()) { return; }
+    m_flags.set(result.m_file.m_name, flags.toStdString());
+    m_model.flags_changed(result.m_file.m_name);
+}
+
+Q_INVOKABLE void SearchEngine::setArgRemoved(int index, const QString& arg, bool removed)
+{
+    const Result result = m_model.get_result(index);
+    if (result.m_kind != ResultKind::APP || result.m_file.m_name.empty()) { return; }
+    m_flags.set_removed(result.m_file.m_name, arg.toStdString(), removed);
+    m_model.flags_changed(result.m_file.m_name);
 }

@@ -18,10 +18,17 @@ Rectangle {
     required property string args
     required property var breakdown
     required property bool isCalculator
+    required property string flags
+    required property var defaultArgs
 
     property bool current: false
     property bool expanded: false
     signal activated()
+    // Keyboard focus should go back to the search bar (after editing flags)
+    signal refocusRequested()
+
+    // Collapsing while the flags field has focus saves them and hands the keyboard back to the search bar
+    onExpandedChanged: if (!expanded && details.editingFlags) refocusRequested()
 
     readonly property real targetHeight: header.height + (expanded ? details.implicitHeight + 12 : 0)
     property real animatedHeight: targetHeight
@@ -150,6 +157,11 @@ Rectangle {
         icon: row.icon
         terminal: row.isTerminal
         breakdown: row.breakdown
+        flags: row.flags
+        defaultArgs: row.defaultArgs
+        onArgToggled: function(arg, removed) { searchEngine.setArgRemoved(row.index, arg, removed) }
+        onFlagsEdited: function(flags) { searchEngine.setFlags(row.index, flags) }
+        onRefocusRequested: row.refocusRequested()
         opacity: row.expanded ? 1 : 0
         visible: opacity > 0
 

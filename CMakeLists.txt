@@ -47,6 +47,7 @@ qt_add_executable(hunch
     src/eval/evaluate.cpp
     src/data/database.cpp
     src/data/launch_history.cpp
+    src/data/launch_flags.cpp
     src/data/sources/application.cpp
     src/data/sources/pacman.cpp
     src/data/sources/path.cpp

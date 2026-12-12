@@ -77,6 +77,8 @@ Window {
 
     // Reset while hidden so the next show starts at the right size with no stale results
     function reset() {
+        // Saves flags still being edited while their row exists
+        searchBar.focusField()
         settingsOpen = false
         searchBar.clear()
         searchEngine.search("")
@@ -216,6 +218,7 @@ Window {
                                 // Hovering is mouse use, so stop following the keyboard selection;
                                 // otherwise this row expanding could scroll the list
                                 onExpandedChanged: if (resultRow.expanded) root.followItem = null
+                                onRefocusRequested: searchBar.focusField()
                             }
                         }
                     }
